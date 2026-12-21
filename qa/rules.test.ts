@@ -27,3 +27,26 @@ test("Stvarni kalendarski dani i početak u prošlosti", () => {
     ),
   );
 });
+import { liveState, type Booking } from "../shared/rules.ts";
+test("Sada razlikuje buduću rezervaciju, početak termina, prisutnost i oslobađanje", () => {
+  const now = { date: "2032-01-03", time: "19:00:00" };
+  const r: Booking = {
+    date: now.date,
+    time: "19:00",
+    tableId: 2,
+    status: "confirmed",
+    guestName: "Test",
+    id: "a",
+    source: "web",
+    partySize: 2,
+  };
+  assert.equal(liveState([r], 2, { ...now, time: "18:59:59" }), "free");
+  assert.equal(liveState([r], 2, now), "expected");
+  assert.equal(liveState([r], 2, { ...now, time: "20:30:00" }), "free");
+  assert.equal(
+    liveState([{ ...r, status: "arrived" }], 2, { ...now, time: "20:45:00" }),
+    "busy",
+  );
+  for (const status of ["no_show", "completed", "cancelled"] as const)
+    assert.equal(liveState([{ ...r, status }], 2, now), "free");
+});

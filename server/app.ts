@@ -6,7 +6,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import {
   labels,
-  tables,
+  localTime,
+  minutes,
   validDate,
   validSlot,
   type Booking,
@@ -151,7 +152,7 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
         .json({ error: "Odaberi budući termin za 1 do 8 osoba." });
     const ids = await db.busy(date, time);
     res.json(
-      tables.map((t) => ({
+      (await db.inventory()).map((t) => ({
         ...t,
         state: ids.includes(t.id)
           ? "busy"
@@ -160,6 +161,32 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
             : "free",
       })),
     );
+  });
+  app.get("/api/tables", auth, async (_, res) => {
+    res.json(await db.inventory());
+  });
+  app.post("/api/tables", auth, async (req, res) => {
+    const { action, id, capacity } = req.body ?? {};
+    if (
+      !["add", "edit", "remove"].includes(action) ||
+      (action !== "add" && (!Number.isInteger(id) || id < 1 || id > 32767)) ||
+      (action !== "remove" &&
+        (!Number.isInteger(capacity) || capacity < 1 || capacity > 8))
+    )
+      return res
+        .status(400)
+        .json({ error: "Provjeri stol i kapacitet (1–8)." });
+    if (
+      !(await db.updateTable(
+        action === "add" ? null : id,
+        action === "remove" ? null : capacity,
+      ))
+    )
+      return res.status(409).json({
+        error:
+          "Provjeri aktivne rezervacije tog stola i osvježi raspored. Kapacitet mora pokriti sve rezervirane grupe.",
+      });
+    res.json({ ok: true });
   });
   const create =
     (source: Booking["source"]): RequestHandler =>
@@ -171,7 +198,7 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
         typeof guestName !== "string" ||
         !guestName.trim() ||
         guestName.length > 80 ||
-        !tables.some((s) => s.id === tableId && s.capacity >= partySize)
+        !Number.isInteger(tableId)
       )
         return res
           .status(400)
@@ -199,7 +226,12 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
       }
       const existing = await db.find(key);
       if (existing) return replay(existing);
-      if (!validSlot(input))
+      if (
+        !validSlot(input) ||
+        !(await db.inventory()).some(
+          (t) => t.id === tableId && t.capacity >= partySize,
+        )
+      )
         return res
           .status(400)
           .json({ error: "Provjeri datum, vrijeme i broj osoba." });
@@ -211,16 +243,26 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
         if (!["23505", "23P01"].includes((e as { code: string }).code)) throw e;
         const repeated = await db.find(key);
         if (repeated) return replay(repeated);
-        return res
-          .status(409)
-          .json({
-            error:
-              "Netko je upravo rezervirao taj stol. Odaberi drugi stol ili termin.",
-          });
+        return res.status(409).json({
+          error:
+            "Netko je upravo rezervirao taj stol. Odaberi drugi stol ili termin.",
+        });
       }
     };
   app.post("/api/reservations", create("web"));
   app.post("/api/staff/phone", auth, create("phone"));
+  app.get("/api/staff/overview", auth, async (req, res) => {
+    const now = localTime();
+    const day = req.query.date === "now" ? now.date : req.query.date;
+    if (!validDate(day))
+      return res.status(400).json({ error: "Neispravan datum." });
+    const [rows, tables, arrivals] = await Promise.all([
+      db.list(day),
+      db.inventory(),
+      db.arrivals(now.date, minutes(now.time)),
+    ]);
+    res.json({ now, rows, tables, arrivals });
+  });
   app.get("/api/reservations", auth, async (req, res) => {
     if (!validDate(req.query.date))
       return res.status(400).json({ error: "Neispravan datum." });

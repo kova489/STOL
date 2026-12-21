@@ -87,3 +87,29 @@ export const initialSlot = (): Slot => {
     partySize: 2,
   };
 };
+
+export type Overview = {
+  now: ReturnType<typeof localTime>;
+  rows: Booking[];
+  tables: { id: number; capacity: number }[];
+  arrivals: Booking[];
+};
+export function liveState(
+  rows: Booking[],
+  tableId: number,
+  now: Overview["now"],
+) {
+  const day = rows.filter((r) => r.date === now.date && r.tableId === tableId);
+  if (day.some((r) => r.status === "arrived")) return "busy";
+  const minute = minutes(now.time);
+  if (
+    day.some(
+      (r) =>
+        r.status === "confirmed" &&
+        minutes(r.time) <= minute &&
+        minute < minutes(r.time) + duration,
+    )
+  )
+    return "expected";
+  return "free";
+}

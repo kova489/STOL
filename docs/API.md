@@ -1,9 +1,12 @@
 # Ugovor za React i Express
 
-Sve su putanje pod /api. Zapisi su u JSON formatu. Za POST i PATCH postavi Content-Type na application/json. Datum je YYYY-MM-DD, vrijeme je HH:mm u zoni Europe/Zagreb. Lokalni restoran ima stolove 1–6 s kapacitetima 2, 2, 4, 4, 6 i 8. Termini počinju svakih 30 minuta od 12:00 do 21:30. Rezervacija traje 90 minuta bez pauze za pripremu.
+Sve su putanje pod /api. Zapisi su u JSON formatu. Za POST i PATCH postavi Content-Type na application/json. Datum je YYYY-MM-DD, vrijeme je HH:mm u zoni Europe/Zagreb. Claire u početku ima stolove 1–6 s kapacitetima 2, 2, 4, 4, 6 i 8. Termini počinju svakih 30 minuta od 12:00 do 21:30. Rezervacija traje 90 minuta bez pauze za pripremu.
 
 | Ruta | Ulaz | Rezultat |
 | --- | --- | --- |
+| GET /tables | sesija | Aktivni stolovi i kapaciteti |
+| POST /tables | sesija, action (add, edit, remove), id za edit/remove, capacity 1–8 za add/edit | Arhiviranje ili izmjena. Sukob s aktivnom rezervacijom daje 409 |
+| GET /staff/overview | sesija, date (datum ili now) | now, rows, tables i arrivals za prvi sljedeći termin |
 | GET /health | — | Dostupnost baze |
 | GET /availability | date, time, partySize u upitu | Popis id, capacity, state (free, small ili busy) |
 | POST /reservations | Podaci ispod i zaglavlje Idempotency-Key s UUID-om | 201 i potvrda |

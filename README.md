@@ -1,4 +1,4 @@
-# STOL. | Bistro Riva, Split
+# STOL. | Claire, Split
 
 Lokalni školski projekt za jedan izmišljeni restoran. Gost i osoblje koriste istu bazu. Poslužitelj sluša na ovom računalu. Za nastavu koristi izmišljene podatke.
 
@@ -40,7 +40,7 @@ U PowerShellu možeš koristiti npm.cmd umjesto npm. Naredba dev izgradi sučelj
 | server/app.ts | Express rute, provjera podataka i sesije osoblja |
 | server/database.ts | Parametrizirani SQL upiti |
 | database/schema.sql | Tablice i zabrana preklapanja |
-| shared/rules.ts | Zona Europe/Zagreb, radno vrijeme, stolovi i statusi |
+| shared/rules.ts | Zona Europe/Zagreb, radno vrijeme i statusi |
 | qa/ i .codex/agents/ | Izvršivi testovi te zasebne upute QA agentima |
 
 ## Jedan primjer za usmenu obranu
@@ -51,7 +51,7 @@ Ako različiti gosti traže isti stol, baza prihvaća jedan upis i drugom vraća
 
 ## Baza i ograničenja
 
-PGlite je ugrađena izvedba PostgreSQL-a za lokalnu demonstraciju. Bez postavljanja varijabli koristi mapu data/. Za Supabase postavi DATABASE_URL u .env i spremi službeni CA u certs/prod-ca-2021.crt ili postavi SUPABASE_CA_FILE. Veza provjerava certifikat i naziv poslužitelja. Udaljena baza mora već imati pripremljenu shemu stol s tablicama i kapacitetima iz database/schema.sql te aktivnu ekstenziju btree_gist. Cloud migracije izvode se zasebno. Automatska inicijalizacija ostaje za PGlite i izolirani lokalni PostgreSQL stol_qa u testovima. Ne usmjeravaj to na produkciju. Stare rezervacije iz LocalStoragea nisu prenesene. Izvoz jednog dana je pregled podataka. Za kopiju cijelog lokalnog projekta i baze zaustavi proces i zasebno sačuvaj mapu data/.
+PGlite je ugrađena izvedba PostgreSQL-a za lokalnu demonstraciju. Bez postavljanja varijabli koristi mapu data/. Za Supabase postavi DATABASE_URL u .env i spremi službeni CA u certs/prod-ca-2021.crt ili postavi SUPABASE_CA_FILE. Veza provjerava certifikat i naziv poslužitelja. Udaljena baza mora već imati pripremljenu shemu stol s tablicama i kapacitetima iz database/schema.sql te aktivnu ekstenziju btree_gist. Prije prve objave Claire primijeni database/claire.sql na postojeću shemu. Cloud migracije izvode se zasebno. Automatska inicijalizacija ostaje za PGlite i izolirani lokalni PostgreSQL stol_qa u testovima. Ne usmjeravaj to na produkciju. Stare rezervacije iz LocalStoragea nisu prenesene. Izvoz jednog dana je pregled podataka. Za kopiju cijelog lokalnog projekta i baze zaustavi proces i zasebno sačuvaj mapu data/.
 
 Aplikacija ima zajednički privremeni kod osoblja i sesije na poslužitelju koje traju četiri sata. Ne sadrži individualne račune ni administraciju zaposlenika. Lokalni poslužitelj nije javno dostupan. Objavu, stvarne podatke, Supabase Auth, hosting i produkcijske tajne ostavi za zaseban korak. Izvorni ZIP ostaje neizmijenjen.
 

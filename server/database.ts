@@ -6,7 +6,6 @@ import { postgresConfig } from "./postgres.ts";
 import {
   clock,
   minutes,
-  tables,
   transitions,
   type Booking,
   type Input,
@@ -26,8 +25,9 @@ export async function connect(directory?: string, url?: string) {
     : new PGlite(directory ?? "memory://", { extensions: { btree_gist } });
   if (local || qa) {
     const sql = await readFile(new URL("../database/schema.sql", import.meta.url), "utf8");
-    if (local) await local.exec(sql);
-    else await pool!.query(sql);
+    const migration = await readFile(new URL("../database/claire.sql", import.meta.url), "utf8");
+    if (local) await local.exec(sql + migration);
+    else await pool!.query(sql + migration);
   }
   async function rows<T>(
     statement: string,
@@ -38,11 +38,8 @@ export async function connect(directory?: string, url?: string) {
       : await local!.query(statement, args);
     return result.rows as T[];
   }
-  const configured = await rows<{ id: number; capacity: number }>(
-    "SELECT id,capacity FROM stol.tables ORDER BY id",
-  );
-  if (JSON.stringify(configured) !== JSON.stringify(tables))
-    throw Error("Uskladi kapacitete u bazi i shared/rules.ts.");
+  // Fail startup if the separate Claire migration is missing.
+  await rows('SELECT archived FROM stol.tables LIMIT 0');
   const fields =
     'id, day::text as date, start_min, table_id AS "tableId", party_size AS "partySize", guest_name AS "guestName",source,status';
   type Row = Omit<Booking, "time"> & { start_min: number };
@@ -51,6 +48,24 @@ export async function connect(directory?: string, url?: string) {
     time: clock(start_min),
   });
   return {
+    inventory: () =>
+      rows<{ id: number; capacity: number }>(
+        "SELECT id,capacity FROM stol.tables WHERE NOT archived ORDER BY id",
+      ),
+    async updateTable(id: number | null, capacity: number | null) {
+      const changed =
+        id === null
+          ? await rows(
+              "INSERT INTO stol.tables(capacity) VALUES ($1) RETURNING id",
+              [capacity],
+            )
+          : await rows(
+              `UPDATE stol.tables t SET archived=($2::smallint IS NULL), capacity=coalesce($2::smallint,t.capacity)
+             WHERE id=$1 AND NOT archived RETURNING id`,
+              [id, capacity],
+            );
+      return !!changed.length;
+    },
     close: () => (pool ? pool.end() : local!.close()),
     health: () => rows("SELECT 1"),
     async busy(date: string, time: string) {
@@ -59,6 +74,17 @@ export async function connect(directory?: string, url?: string) {
         [date, minutes(time)],
       );
       return hits.map((r) => r.table_id);
+    },
+    async arrivals(day: string, minute: number) {
+      const hits = await rows<Row>(
+        `SELECT ${fields} FROM stol.bookings
+      WHERE status='confirmed' AND (day,start_min) = (
+        SELECT day,start_min FROM stol.bookings WHERE status='confirmed' AND (day,start_min)>=($1::date,$2::integer)
+        ORDER BY day,start_min LIMIT 1
+      ) ORDER BY table_id`,
+        [day, minute],
+      );
+      return hits.map(booking);
     },
     async list(day: string) {
       return (
@@ -79,7 +105,7 @@ export async function connect(directory?: string, url?: string) {
       // Jedan INSERT je atomski. PostgreSQL odlučuje i kad dva procesa pišu istodobno.
       const [r] = await rows<Row>(
         `INSERT INTO stol.bookings(request_key,day,start_min,table_id,capacity,party_size,guest_name,source)
-     SELECT $1,$2,$3,id,capacity,$5,$6,$7 FROM stol.tables WHERE id=$4
+     SELECT $1,$2,$3,id,capacity,$5,$6,$7 FROM stol.tables WHERE id=$4 AND NOT archived AND capacity >= $5
      RETURNING ${fields}`,
         [
           key,
@@ -91,6 +117,7 @@ export async function connect(directory?: string, url?: string) {
           source,
         ],
       );
+      if (!r) throw Object.assign(Error("Table changed"), { code: "23P01" });
       return booking(r);
     },
     async change(id: string, status: Status) {

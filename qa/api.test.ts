@@ -129,3 +129,44 @@ test("Ponovno otvaranje lokalne baze čuva rezervaciju", async () => {
     await rm(folder, { recursive: true, force: true });
   }
 });
+test("Sljedeći dolazak obuhvaća sve grupe u istom terminu i preskače nedolaske", async () => {
+  await guest.get("/api/staff/overview?date=now").expect(401);
+  const date = nextDay(localTime().date, 55);
+  for (const tableId of [1, 2])
+    await post({ ...p, date, partySize: 2, tableId, time: "13:00" }).expect(
+      201,
+    );
+  await post({ ...p, date, time: "14:00" }).expect(201);
+  const group = await db.arrivals(date, 720);
+  assert.deepEqual(
+    group.map((r) => r.tableId),
+    [1, 2],
+  );
+  for (const r of group)
+    await staff
+      .patch("/api/reservations/" + r.id)
+      .send({ status: "no_show" })
+      .expect(200);
+  assert.equal((await db.arrivals(date, 720))[0].time, "14:00");
+});
+
+test("Samo osoblje mijenja stolove, povijest ostaje i nakon arhiviranja", async () => {
+  const change = (body: object) => staff.post("/api/tables").send(body);
+  await guest.get("/api/tables").expect(401);
+  await guest.post("/api/tables").send({ action: "add", capacity: 4 }).expect(401);
+  await change({ action: "add", capacity: 9 }).expect(400);
+  const old = await db.inventory();
+  await change({ action: "add", capacity: 5 }).expect(200);
+  const added = (await db.inventory()).find(t => !old.some(o => o.id === t.id))!;
+  const input = { ...p, tableId: added.id, date: nextDay(p.date, 7) };
+  const key = crypto.randomUUID();
+  const saved = await post(input, key).expect(201);
+  await change({ action: "edit", id: added.id, capacity: 3 }).expect(409);
+  await change({ action: "remove", id: added.id }).expect(409);
+  await staff.patch("/api/reservations/" + saved.body.id).send({status:"cancelled"}).expect(200);
+  await change({ action: "edit", id: added.id, capacity: 3 }).expect(200);
+  await change({ action: "remove", id: added.id }).expect(200);
+  assert.ok(!(await db.inventory()).some(t => t.id === added.id));
+  assert.deepEqual((await post(input, key).expect(201)).body, saved.body);
+  assert.equal((await list(input.date)).body.find((r: {id:string}) => r.id === saved.body.id).status, "cancelled");
+});

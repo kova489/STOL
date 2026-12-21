@@ -3,7 +3,8 @@ import { localTime, nextDay } from "../shared/rules.ts";
 const date = (n: number) => nextDay(localTime().date, n);
 async function fill(page: Page, day: number) {
   await page.getByLabel("Datum posjeta").fill(date(day));
-  await page.getByLabel("Vrijeme", { exact: true }).selectOption("19:00");
+  await page.getByRole("combobox", { name: "Vrijeme", exact: true }).click();
+  await page.getByRole("option", { name: "19:00" }).click();
   await page.getByLabel("Ime gosta").fill("Gost " + day);
   await page
     .getByRole("button", { name: /Stol 3, 4 mjesta, Slobodan/ })
@@ -26,8 +27,9 @@ test("Odvojene sesije gosta i konobara prikazuju isti broj potvrde, otkaz osloba
   const second = await browser.newPage();
   await staff(second, 1);
   await expect(second.getByText(id)).toBeVisible();
-  second.on("dialog", (d) => d.accept());
+
   await second.getByRole("button", { name: "Otkaži" }).click();
+  await second.getByRole("button", { name: "Potvrdi", exact: true }).click();
   await expect(second.locator("article")).toContainText("Otkazana");
   await page.getByText("Nova rezervacija").click();
   await expect(
@@ -109,4 +111,176 @@ test("Zastarjeli prikaz nakon druge rezervacije prikazuje sukob", async ({
     other.getByRole("button", { name: /Stol 3, 4 mjesta, Zauzet/ }),
   ).toBeDisabled();
   await other.close();
+});
+test("Ponovni odabir stola poništava izbor i čuva obrazac", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await fill(page, 6);
+  const table = page.getByRole("button", {
+    name: /Stol 3, 4 mjesta, Slobodan/,
+  });
+  await table.click();
+  await expect(table).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Potvrdi rezervaciju")).toBeDisabled();
+  await page.getByText("Popis", { exact: true }).click();
+  await table.click();
+  await expect(table).toHaveAttribute("aria-pressed", "true");
+  await table.click();
+  await expect(table).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("Ime gosta")).toHaveValue("Gost 6");
+  await expect(page.getByLabel("Datum posjeta")).toHaveValue(date(6));
+  await expect(
+    page.getByRole("combobox", { name: "Vrijeme", exact: true }),
+  ).toHaveText("19:00");
+});
+
+test("Automatska dostupnost zadržava slobodan izbor i uklanja zauzeti stol", async ({
+  page,
+}) => {
+  test.setTimeout(35000);
+  await page.goto("/");
+  await fill(page, 7);
+  const target = page.getByRole("button", {
+    name: /Stol 3, 4 mjesta, Slobodan/,
+  });
+  await expect(
+    page.getByRole("button", { name: "Osvježi stolove" }),
+  ).toHaveCount(0);
+
+  await page.waitForResponse((r) => r.url().includes("/api/availability?"), {
+    timeout: 9000,
+  });
+  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Ime gosta")).toHaveValue("Gost 7");
+
+  const booking = await page.request.post("/api/reservations", {
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+    data: {
+      date: date(7),
+      time: "19:00",
+      partySize: 4,
+      tableId: 3,
+      guestName: "Drugi gost",
+    },
+  });
+  expect(booking.status()).toBe(201);
+  const busy = page.getByRole("button", { name: /Stol 3, 4 mjesta, Zauzet/ });
+  await expect(busy).toBeDisabled({ timeout: 9000 });
+  await expect(busy).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Potvrdi rezervaciju")).toBeDisabled();
+  await expect(page.getByLabel("Ime gosta")).toHaveValue("Gost 7");
+  await expect(page.getByLabel("Datum posjeta")).toHaveValue(date(7));
+});
+
+test("Dostupnost se nakon prekida automatski oporavlja bez potvrde zastarjelog odabira", async ({
+  page,
+}) => {
+  test.setTimeout(35000);
+  await page.goto("/");
+  await fill(page, 8);
+  const target = page.getByRole("button", {
+    name: /Stol 3, 4 mjesta, Slobodan/,
+  });
+  await page.route("**/api/availability?*", (route) => route.abort(), {
+    times: 1,
+  });
+  await expect(
+    page.getByText("Ne mogu dohvatiti stolove. Pokušavam ponovno…"),
+  ).toBeVisible({ timeout: 9000 });
+  await expect(page.getByText("Potvrdi rezervaciju")).toBeDisabled();
+  await expect(target).toHaveAttribute("aria-pressed", "true", {
+    timeout: 9000,
+  });
+  await expect(page.getByText("Potvrdi rezervaciju")).toBeEnabled();
+  await expect(page.getByLabel("Ime gosta")).toHaveValue("Gost 8");
+});
+
+test("Claire prikazuje promjene stolova gostu bez ručnog osvježavanja", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(40000);
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveText("Claire");
+  await expect(page.getByLabel("Restoran", { exact: true })).toHaveCount(0);
+  await page.getByText("Popis", { exact: true }).click();
+  const admin = await browser.newPage();
+  await staff(admin, 9);
+  await admin.getByText("Uredi stolove", { exact: true }).click();
+  await admin.getByRole("combobox", { name: "Novi kapacitet" }).click();
+  await admin.getByRole("option", { name: "5 mjesta" }).click();
+  await admin.getByText("Dodaj stol", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Stol 7, 5 mjesta/ }),
+  ).toBeVisible({ timeout: 9500 });
+  await admin.getByRole("combobox", { name: "Kapacitet stola 7" }).click();
+  await admin.getByRole("option", { name: "8 mjesta" }).click();
+  const row = admin.locator(".deskgrid > div").filter({ hasText: "Stol 7" });
+  await row.getByText("Spremi", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Stol 7, 8 mjesta/ }),
+  ).toBeVisible({ timeout: 9500 });
+
+  await row.getByText("Ukloni", { exact: true }).click();
+  await admin.getByText("Odustani").click();
+  await expect(row).toBeVisible();
+  await row.getByText("Ukloni", { exact: true }).click();
+  await admin.getByRole("button", { name: "Ukloni stol", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Stol 7,/ })).toHaveCount(0, {
+    timeout: 9500,
+  });
+  await expect(page.locator(".table")).toHaveCount(6);
+  await admin.close();
+});
+test("Nedolazak potvrdom oslobađa stol, Sada vraća današnji datum", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await fill(page, 11);
+  await page.getByText("Potvrdi rezervaciju").click();
+  await expect(page.locator(".ref")).toBeVisible();
+  await staff(page, 11);
+  await page.getByRole("button", { name: "Nisu došli" }).click();
+  await page.getByText("Odustani").click();
+  await expect(page.locator("article .status")).toHaveText("Potvrđena");
+  await page.getByRole("button", { name: "Nisu došli" }).click();
+  await page.getByText("Potvrdi nedolazak").click();
+  await expect(page.locator("article .status")).toHaveText("Nisu došli");
+  await expect(page.locator(".savedNotice")).toContainText("oslobođen");
+  const result = await page.request.get(
+    "/api/availability?date=" + date(11) + "&time=19:00&partySize=2",
+  );
+  expect(
+    (await result.json()).find((t: { id: number }) => t.id === 3).state,
+  ).toBe("free");
+  await page.getByRole("button", { name: "Sada", exact: true }).click();
+  await expect(page.getByLabel("Datum rasporeda")).toHaveValue(date(0));
+  await expect(page.locator(".staffroom h2")).toContainText("Sada");
+});
+test("Visina i položaj sadržaja ostaju isti u oba prikaza", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [width, height] of [
+    [390, 844],
+    [900, 800],
+    [1280, 720],
+    [1440, 1000],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const pos = () =>
+      page.evaluate(() =>
+        [".mapbox", ".mapfoot", "footer"].map((q) => {
+          const r = document.querySelector(q)!.getBoundingClientRect();
+          return [r.y + scrollY, r.height];
+        }),
+      );
+    await expect(page.locator(".table").first()).toBeVisible();
+    const start = await pos();
+    await page.getByText("Popis", { exact: true }).click();
+    expect(await pos()).toEqual(start);
+    await page.getByText("3D tlocrt", { exact: true }).click();
+    expect(await pos()).toEqual(start);
+  }
 });

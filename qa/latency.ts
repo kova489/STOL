@@ -35,48 +35,51 @@ try {
   });
   const cookie = login.headers.get("set-cookie")?.split(";")[0];
   if (!cookie) throw Error("Prijava nije uspjela");
-  const schedule = url + "reservations?date=" + date;
-  const headers = { cookie };
-  const warm = await fetch(schedule, { headers });
-  const bytes = (await warm.arrayBuffer()).byteLength;
-  console.log({
-    node: process.version,
-    platform: platform(),
-    arch: arch(),
-    bytes,
-  });
-  for (const parallel of [1, 10]) {
-    const durations: number[] = [];
-    let errors = 0;
-    await Promise.all(
-      Array.from({ length: parallel }, async () => {
-        for (let i = 0; i < 100 / parallel; i++) {
-          const start = performance.now();
-          try {
-            const r = await fetch(schedule, {
-              headers,
-              signal: AbortSignal.timeout(10000),
-            });
-            const body = await r.json();
-            if (!r.ok || body.length !== 5) errors++;
-            else durations.push(performance.now() - start);
-          } catch {
-            errors++;
-          }
-        }
-      }),
-    );
-    durations.sort((a, b) => a - b);
-    const q = (p: number) =>
-      durations[Math.ceil(p * durations.length) - 1]?.toFixed(2);
+  for (const route of ["reservations", "staff/overview"]) {
+    const schedule = url + route + "?date=" + date;
+    const headers = { cookie };
+    const warm = await fetch(schedule, { headers });
+    const bytes = (await warm.arrayBuffer()).byteLength;
     console.log({
-      parallel,
-      ok: durations.length,
-      errors,
-      p50_ms: q(0.5),
-      p95_ms: q(0.95),
+      node: process.version,
+      platform: platform(),
+      arch: arch(),
+      route,
+      bytes,
     });
-    if (errors) process.exitCode = 1;
+    for (const parallel of [1, 10]) {
+      const durations: number[] = [];
+      let errors = 0;
+      await Promise.all(
+        Array.from({ length: parallel }, async () => {
+          for (let i = 0; i < 100 / parallel; i++) {
+            const start = performance.now();
+            try {
+              const r = await fetch(schedule, {
+                headers,
+                signal: AbortSignal.timeout(10000),
+              });
+              const body = await r.json();
+              if (!r.ok || (route === "reservations" ? body : body.rows).length !== 5) errors++;
+              else durations.push(performance.now() - start);
+            } catch {
+              errors++;
+            }
+          }
+        }),
+      );
+      durations.sort((a, b) => a - b);
+      const q = (p: number) =>
+        durations[Math.ceil(p * durations.length) - 1]?.toFixed(2);
+      console.log({
+        parallel,
+        ok: durations.length,
+        errors,
+        p50_ms: q(0.5),
+        p95_ms: q(0.95),
+      });
+      if (errors) process.exitCode = 1;
+    }
   }
 } finally {
   server.close();
