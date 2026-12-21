@@ -3,15 +3,18 @@ export class ApiError extends Error {
 }
 export async function api<T>(
   url: string,
-  method = "GET",
+  methodOrSignal: string | AbortSignal = "GET",
   body?: unknown,
   key?: string,
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(10000);
   const response = await fetch(
     "/api/" + url,
     {
-      method,
-      signal: AbortSignal.timeout(10000),
+      method: typeof methodOrSignal === "string" ? methodOrSignal : "GET",
+      signal: typeof methodOrSignal === "string"
+        ? timeout
+        : AbortSignal.any([methodOrSignal, timeout]),
       cache: "no-store",
       headers: {
         "Content-Type": "application/json",

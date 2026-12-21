@@ -56,6 +56,10 @@ export default function BookingForm({
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showIndicator, setShowIndicator] = useState(false);
+  const cache = useRef(new Map<string, { data: Place[]; expires: number }>());
+  const debounceParty = useRef(false);
+  const validUntil = useRef(0);
   const [sending, setSending] = useState(false);
   const [success, setSuccess] = useState<Receipt>();
   const [version, setVersion] = useState(0);
@@ -66,74 +70,98 @@ export default function BookingForm({
   useEffect(() => {
     if (!formOpen) return;
 
-    let active = true;
-    let inFlight = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const key = new URLSearchParams({
+      date, time, partySize: String(partySize),
+    }).toString();
     let timer: number | undefined;
-    const stopTimer = () => window.clearTimeout(timer);
+    let indicator: number | undefined;
+    let inFlight = false;
+    const debounce = debounceParty.current;
+    debounceParty.current = false;
+
+    function display(data: Place[], expires: number) {
+      validUntil.current = expires;
+      setList(data);
+      setLoadError("");
+      setLoading(false);
+      choose((id) =>
+        data.some((t) => t.id === id && t.state === "free") ? id : undefined,
+      );
+      if (!document.hidden)
+        timer = window.setTimeout(readAvailability, Math.max(0, expires - Date.now()));
+    }
 
     async function readAvailability() {
-      if (!active || inFlight) return;
-      stopTimer();
-      // Near closing time a previously valid slot can expire.
+      if (signal.aborted || inFlight) return;
+      window.clearTimeout(timer);
+      validUntil.current = 0;
       if (!validSlot({ date, time, partySize })) {
         setLoading(false);
-        setList([]);
         choose(undefined);
         setLoadError("Odaberi budući termin.");
         return;
       }
+      setLoading(true);
       inFlight = true;
+      indicator = window.setTimeout(() => setShowIndicator(true), 500);
       try {
-        const data = await api<Place[]>(
-          "availability?" +
-            new URLSearchParams({ date, time, partySize: String(partySize) }),
-        );
-        if (!active) return;
-        setList(data);
-        setLoadError("");
-        choose((id) =>
-          data.some((t) => t.id === id && t.state === "free") ? id : undefined,
-        );
+        const data = await api<Place[]>("availability?" + key, signal);
+        if (signal.aborted) return;
+        const expires = Date.now() + 5000;
+        cache.current.set(key, { data, expires });
+        display(data, expires);
       } catch {
-        if (active) {
-          setLoadError("Ne mogu dohvatiti stolove. Pokušavam ponovno…");
-        }
+        if (signal.aborted) return;
+        cache.current.clear();
+        setLoading(false);
+        setLoadError("Ne mogu dohvatiti stolove. Pokušavam ponovno…");
+        if (!document.hidden) timer = window.setTimeout(readAvailability, 5000);
       } finally {
+        window.clearTimeout(indicator);
         inFlight = false;
-        if (active) {
-          setLoading(false);
-          // Schedule after completion to avoid overlapping poll requests.
-          if (!document.hidden)
-            timer = window.setTimeout(() => void readAvailability(), 5000);
-        }
+        if (!signal.aborted) setShowIndicator(false);
       }
     }
 
-    function onVisibilityChange() {
-      stopTimer();
+    function resume() {
+      window.clearTimeout(timer);
+      cache.current.clear();
       if (!document.hidden) void readAvailability();
     }
 
-    // Only the first fetch for a changed form shows the loading state.
-    setLoading(true);
+    setShowIndicator(false);
     setLoadError("");
-    void readAvailability();
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("online", onVisibilityChange);
+    for (const [id, entry] of cache.current)
+      if (entry.expires <= Date.now()) cache.current.delete(id);
+    const cached = cache.current.get(key);
+    if (cached && validSlot({ date, time, partySize })) {
+      display(cached.data, cached.expires);
+    } else if (debounce) {
+      timer = window.setTimeout(readAvailability, 150);
+    } else {
+      void readAvailability();
+    }
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
     return () => {
-      active = false;
-      stopTimer();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("online", onVisibilityChange);
+      controller.abort();
+      window.clearTimeout(indicator);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
     };
   }, [date, time, partySize, version, formOpen]);
   function edit(patch: Partial<Slot>) {
     if (Object.entries(patch).every(([k, v]) => slot[k as keyof Slot] === v))
       return;
     setError("");
+    debounceParty.current = patch.partySize !== undefined;
+    validUntil.current = 0;
+    setLoading(true);
     setSlot({ ...slot, ...patch });
     choose(undefined);
-    setList([]);
   }
   function remember(attempt: Attempt | null) {
     setPending(attempt);
@@ -145,6 +173,9 @@ export default function BookingForm({
   async function submit(attempt: Attempt) {
     if (lock.current) return;
     lock.current = true;
+    cache.current.clear();
+    validUntil.current = 0;
+    setLoading(true);
     setSending(true);
     setError("");
     remember(attempt);
@@ -243,6 +274,11 @@ export default function BookingForm({
       className="booking"
       onSubmit={(e) => {
         e.preventDefault();
+        if (Date.now() >= validUntil.current || !validSlot(slot)) {
+          cache.current.clear();
+          refresh();
+          return;
+        }
         if (!selected || !name.trim() || loading || loadError) {
           setError("Odaberi slobodan stol i upiši ime gosta.");
           return;
@@ -324,7 +360,7 @@ export default function BookingForm({
             maxLength={80}
           />
         </label>
-        <div className="note">Koristi izmišljeno ime.</div>
+
         {!loading &&
           !loadError &&
           !placesList.some((s) => s.state === "free") && (
@@ -355,6 +391,7 @@ export default function BookingForm({
           setError("");
         }}
         loading={loading}
+        showIndicator={showIndicator}
         error={loadError}
       />
     </form>

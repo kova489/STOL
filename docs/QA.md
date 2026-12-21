@@ -14,7 +14,7 @@ Ako je port 3088 zauzet, prije pokretanja u PowerShellu postavi `$env:QA_PORT='3
 | npm run check | TypeScript provjera |
 | npm run build | Vite izrađuje dist |
 | npm test | 4 testa zajedničkih pravila i 11 API/integracijskih testova |
-| npm run qa:ui | 11 Playwright scenarija nakon builda, privremeni poslužitelj na portu 3088 |
+| npm run qa:ui | 12 Playwright scenarija nakon builda, privremeni poslužitelj na portu 3088 |
 | npm run qa | Sve četiri prethodne provjere redom |
 | npm run qa:latency | Mjerenje samo na novom lokalnom procesu i bazi u memoriji |
 

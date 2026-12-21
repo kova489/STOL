@@ -89,10 +89,8 @@ function App() {
         {staff ? <Staff start={date} /> : <BookingForm onSave={setDate} />}
       </main>
       <footer className="shell">
-        <span>STOL &nbsp; / &nbsp; Školski projekt</span>
-        <span>
-          Vrijeme restorana ? Europe/Zagreb
-        </span>
+        <span>STOL</span>
+        <span>Mateo Kovačević 4.d</span>
       </footer>
     </>
   );

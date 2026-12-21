@@ -284,3 +284,45 @@ test("Visina i položaj sadržaja ostaju isti u oba prikaza", async ({
     expect(await pos()).toEqual(start);
   }
 });
+
+test("Spori odgovor zadržava tlocrt, a povratak na svježi termin prekida stari zahtjev", async ({ page }) => {
+  await page.goto("/");
+  const tables = page.locator(".scene .table");
+  await expect(tables.first()).toBeEnabled();
+  await expect(page.locator("footer span")).toHaveText(["STOL", "Mateo Kovačević 4.d"]);
+  await expect(page.getByText("Koristi izmišljeno ime.")).toHaveCount(0);
+  const day = page.getByLabel("Datum posjeta");
+  const original = await day.inputValue();
+  const canvas = await page.locator("canvas").elementHandle();
+  await page.getByLabel("Ime gosta").fill("Gost QA");
+  await tables.first().click();
+  const confirm = page.getByText("Potvrdi rezervaciju");
+  await expect(confirm).toBeEnabled();
+
+  let requests = 0;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/availability?*", async (route) => {
+    requests++;
+    await hold;
+    await route.abort();
+  });
+  const aborted = page.waitForEvent("requestfailed", {
+    predicate: (request) => request.url().includes("date=" + date(16)),
+  });
+  try {
+    await day.fill(date(16));
+    await expect(tables).toHaveCount(6);
+    await expect(tables.first()).toBeDisabled();
+    await expect(confirm).toBeDisabled();
+    await expect(page.getByText("Dohvaćam stolove…")).toBeHidden();
+    await expect(page.getByText("Dohvaćam stolove…")).toBeVisible();
+    await day.fill(original);
+    await expect(tables.first()).toBeEnabled();
+    await aborted;
+    expect(requests).toBe(1);
+    expect(await canvas?.evaluate((node) => node === document.querySelector("canvas"))).toBe(true);
+  } finally {
+    release();
+  }
+});

@@ -18,6 +18,7 @@ type Props = {
   live?: boolean;
   staff?: boolean;
   loading?: boolean;
+  showIndicator?: boolean;
   error?: string;
 };
 export default function RoomView({
@@ -27,6 +28,7 @@ export default function RoomView({
   live,
   staff,
   loading,
+  showIndicator,
   error,
 }: Props) {
   const [list, setList] = useState(false),
@@ -39,9 +41,10 @@ export default function RoomView({
   const slice = data.slice(current * 6, current * 6 + 6);
   const capacities = slice.map((s) => s.capacity).join(",");
   const plain = list || fallback;
+  const unavailable = loading || !!error;
   useEffect(() => {
     if (!capacities && canvas.current) canvas.current.width = 1;
-    if (plain || !capacities) return;
+    if (fallback || !capacities) return;
     let alive = true,
       watch: ResizeObserver | undefined;
     import("./room.ts")
@@ -76,23 +79,24 @@ export default function RoomView({
       alive = false;
       watch?.disconnect();
     };
-  }, [capacities, plain]);
+  }, [capacities, fallback]);
   const control = (s: Place, i: number) => {
-    const active = choice === s.id,
+    const active = !unavailable && choice === s.id,
+      status = unavailable ? "Nepotvrđeno" : states[s.state],
       label =
         "Stol " +
         s.id +
         ", " +
         s.capacity +
         (s.capacity === 1 ? " mjesto, " : " mjesta, ") +
-        states[s.state],
+        status,
       where = marks[i] || [50, 50];
     return (
       <button
         key={s.id}
         type="button"
-        className={"table " + s.state + (active ? " chosen" : "")}
-        disabled={!staff && s.state !== "free"}
+        className={"table " + (unavailable ? "small" : s.state) + (active ? " chosen" : "")}
+        disabled={unavailable || (!staff && s.state !== "free")}
         style={plain ? {} : { left: where[0] + "%", top: where[1] + "%" }}
         aria-label={
           staff ? "Filtriraj po stolu " + s.id + ", " + states[s.state] : label
@@ -102,7 +106,7 @@ export default function RoomView({
         title={label}
       >
         <b>
-          {active ? (
+          {unavailable ? null : active ? (
             <Check />
           ) : s.state === "busy" ? (
             <LockKeyhole />
@@ -114,7 +118,7 @@ export default function RoomView({
         <span>
           {s.capacity} {s.capacity === 1 ? "mjesto" : "mjesta"}
         </span>
-        <em>{active ? "Odabran" : states[s.state]}</em>
+        <em>{active ? "Odabran" : status}</em>
       </button>
     );
   };
@@ -147,17 +151,16 @@ export default function RoomView({
         className={plain ? "roomFrame" : "scene"}
         aria-busy={!!loading}
       >
-        {!plain && <canvas ref={canvas} aria-hidden="true" />}
-        {error || loading ? (
-          <div className="waiting">{error || "Dohvaćam stolove…"}</div>
-        ) : data.length > 0 && !plain && !marks.length ? (
-          <div className="waiting">Pripremam prostor…</div>
-        ) : !data.length ? (
+        <canvas ref={canvas} aria-hidden="true" style={{ display: plain ? "none" : "block" }} />
+        {(error || showIndicator) && (
+          <div className="waiting" role="status">{error || "Dohvaćam stolove…"}</div>
+        )}
+        {!data.length && !unavailable ? (
           <div className="waiting">Nema stolova.</div>
         ) : plain ? (
           <div className="listroom">{data.map(control)}</div>
         ) : (
-          slice.map(control)
+          marks.length > 0 && slice.map(control)
         )}
       </div>
       {pages > 1 && (

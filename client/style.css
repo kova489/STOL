@@ -499,6 +499,8 @@ canvas {
   pointer-events: none;
 }
 .waiting {
+  z-index: 1;
+  pointer-events: none;
   position: absolute;
   inset: 0;
   display: grid;
