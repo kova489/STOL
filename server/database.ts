@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 import pg from "pg";
+import { postgresConfig } from "./postgres.ts";
 import {
   clock,
   minutes,
@@ -13,18 +14,21 @@ import {
 } from "../shared/rules.ts";
 
 export async function connect(directory?: string, url?: string) {
-  const sql = await readFile(
-    new URL("../database/schema.sql", import.meta.url),
-    "utf8",
-  );
+  // Samo izolirani PostgreSQL testovi bez direktorija koriste lokalni CI servis.
+  const qa = !directory && url && url === process.env.QA_DATABASE_URL &&
+    /^postgres(ql)?:\/\/[^/]*@127\.0\.0\.1:\d+\/stol_qa$/.test(url) &&
+    URL.parse(url)?.hostname === "127.0.0.1";
   const pool = url
-    ? new pg.Pool({ connectionString: url, max: 10 })
+    ? new pg.Pool(qa ? { connectionString: url, max: 10 } : await postgresConfig(url))
     : undefined;
   const local = pool
     ? undefined
     : new PGlite(directory ?? "memory://", { extensions: { btree_gist } });
-  if (pool) await pool.query(sql);
-  else await local!.exec(sql);
+  if (local || qa) {
+    const sql = await readFile(new URL("../database/schema.sql", import.meta.url), "utf8");
+    if (local) await local.exec(sql);
+    else await pool!.query(sql);
+  }
   async function rows<T>(
     statement: string,
     args: unknown[] = [],

@@ -24,10 +24,23 @@ const receipt = ({ id, date, time, partySize, tableId }: Booking) => ({
   partySize,
   tableId,
 });
-export function makeApp(db: DB, staffCode: string, logging = false) {
+export function makeApp(db: DB, staffCode: string, logging = false, production = false) {
   const app = express();
+  if (production) app.set("trust proxy", 1);
+  const cookie = {
+    httpOnly: true, sameSite: "strict" as const, secure: production, path: "/api",
+  };
   const sessions = new Map<string, number>();
   const attempts = new Map<string, { count: number; until: number }>();
+  const requests = new Map<string, { count: number; until: number }>();
+  if (production) {
+    setInterval(() => {
+      const now = Date.now();
+      for (const map of [attempts, requests])
+        for (const [key, rate] of map) if (rate.until <= now) map.delete(key);
+      for (const [key, end] of sessions) if (end <= now) sessions.delete(key);
+    }, 60000).unref();
+  }
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     const start = performance.now();
@@ -56,6 +69,23 @@ export function makeApp(db: DB, staffCode: string, logging = false) {
       return res.status(415).json({ error: "Očekujem JSON." });
     next();
   });
+  if (production) {
+    app.use("/api", (req, res, next) => {
+      if (req.path === "/health") return next();
+      const booking = req.method === "POST" && /^\/reservations\/?$/i.test(req.path);
+      const key = (booking ? "book:" : "api:") + req.ip;
+      const now = Date.now();
+      let rate = requests.get(key);
+      if (!rate || rate.until <= now) {
+        rate = { count: 0, until: now + 60000 };
+        requests.set(key, rate);
+      }
+      if (++rate.count > (booking ? 10 : 120))
+        return res.set("Retry-After", String(Math.ceil((rate.until - now) / 1000)))
+          .status(429).json({ error: "Previše zahtjeva. Pokušaj kasnije." });
+      next();
+    });
+  }
   app.use(express.json({ limit: "5kb" }));
   const auth: RequestHandler = (req, res, next) => {
     const token =
@@ -92,21 +122,20 @@ export function makeApp(db: DB, staffCode: string, logging = false) {
     const ttl = 4 * 3600000;
     sessions.set(token, Date.now() + ttl);
     res
-      .cookie("stol", token, {
-        maxAge: ttl,
-        httpOnly: true,
-        sameSite: "strict",
-        path: "/api",
-      })
+      .cookie("stol", token, { ...cookie, maxAge: ttl })
       .json({ ok: true });
   });
   app.post("/api/logout", auth, (_, res) => {
     sessions.delete(res.locals.token);
-    res.clearCookie("stol", { path: "/api" }).json({ ok: true });
+    res.clearCookie("stol", cookie).json({ ok: true });
   });
   app.get("/api/health", async (_, res) => {
-    await db.health();
-    res.json({ ok: true });
+    try {
+      await db.health();
+      res.json({ ok: true });
+    } catch {
+      res.status(503).json({ ok: false });
+    }
   });
   app.get("/api/availability", async (req, res) => {
     const { date, time } = req.query;

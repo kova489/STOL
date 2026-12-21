@@ -23,3 +23,5 @@ Thumbs.db
 *.key
 *.pfx
 *.p12
+/certs/*
+!/certs/prod-ca-2021.crt
