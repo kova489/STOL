@@ -8,7 +8,7 @@ Za produkciju pogledaj [Render postavke](docs/RENDER.md) i [postupak pripreme Su
 
 Claire prikazuje 3D tlocrt i popis stolova. Ponovni klik poništava odabir. Vidljivi prikaz osvježava se pet sekundi nakon odgovora. Osoblje može pratiti prikaz Sada, sljedeće dolaske i uređivati stolove. Uklanjanje arhivira stol uz očuvanje povijesti.
 
-Za lokalnu provjeru pokreni 'npm run qa' uz Chromium ili Edge prema [QA uputama](docs/QA.md). Paket uključuje 15 testova API-ja i pravila te 12 scenarija u pregledniku. [Proba obnove](docs/POSTGRES_6B.md) opisuje dodatnu provjeru na PostgreSQL-u 17.
+Za lokalnu provjeru pokreni 'npm run qa' uz Chromium ili Edge prema [QA uputama](docs/QA.md). Paket uključuje 15 testova API-ja i pravila te 13 scenarija u pregledniku. [Proba obnove](docs/POSTGRES_6B.md) opisuje dodatnu provjeru na PostgreSQL-u 17.
 
 Git prati izvorni kod, konfiguraciju, predložak .env.example i dokumentaciju. Lokalni .env, data/, node_modules/, dist/ i testni artefakti ostaju izvan povijesti. Povratak na oznaku v1.0.0 ne vraća rezervacije.
 

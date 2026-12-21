@@ -326,3 +326,43 @@ test("Spori odgovor zadržava tlocrt, a povratak na svježi termin prekida stari
     release();
   }
 });
+
+test("Osvježavanje istog termina čuva boje i statuse u tlocrtu i popisu", async ({ page }) => {
+  await page.goto("/");
+  await fill(page, 17);
+  const tables = page.locator(".booking .table");
+  const snapshot = () => tables.evaluateAll((buttons) =>
+    buttons.map((button) => ({
+      label: button.getAttribute("aria-label"),
+      selected: button.getAttribute("aria-pressed"),
+      color: getComputedStyle(button.querySelector("b")!).backgroundImage,
+    })),
+  );
+  const toggle = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const scene = await snapshot();
+  await toggle("Popis");
+  const list = await snapshot();
+  await toggle("3D tlocrt");
+
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/availability?*", async (route) => {
+    await hold;
+    await route.abort();
+  }, { times: 1 });
+  const confirm = page.getByText("Potvrdi rezervaciju");
+  try {
+    await expect(page.locator(".scene")).toHaveAttribute("aria-busy", "true", { timeout: 9000 });
+    await expect(confirm).toBeDisabled();
+    expect(await snapshot()).toEqual(scene);
+    await toggle("Popis");
+    expect(await snapshot()).toEqual(list);
+  } finally {
+    release();
+  }
+  await expect(page.getByText(/Podaci su zastarjeli/)).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await expect(page.locator(".booking .table:enabled")).toHaveCount(0);
+  await toggle("3D tlocrt");
+  await expect(page.getByText(/Podaci su zastarjeli/)).toBeVisible();
+});

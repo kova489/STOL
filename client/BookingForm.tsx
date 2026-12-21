@@ -56,6 +56,7 @@ export default function BookingForm({
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [hasSnapshot, setHasSnapshot] = useState(false);
   const [showIndicator, setShowIndicator] = useState(false);
   const cache = useRef(new Map<string, { data: Place[]; expires: number }>());
   const debounceParty = useRef(false);
@@ -84,6 +85,7 @@ export default function BookingForm({
     function display(data: Place[], expires: number) {
       validUntil.current = expires;
       setList(data);
+      setHasSnapshot(true);
       setLoadError("");
       setLoading(false);
       choose((id) =>
@@ -158,6 +160,7 @@ export default function BookingForm({
       return;
     setError("");
     debounceParty.current = patch.partySize !== undefined;
+    setHasSnapshot(false);
     validUntil.current = 0;
     setLoading(true);
     setSlot({ ...slot, ...patch });
@@ -173,6 +176,7 @@ export default function BookingForm({
   async function submit(attempt: Attempt) {
     if (lock.current) return;
     lock.current = true;
+    setHasSnapshot(false);
     cache.current.clear();
     validUntil.current = 0;
     setLoading(true);
@@ -361,7 +365,7 @@ export default function BookingForm({
           />
         </label>
 
-        {!loading &&
+        {hasSnapshot &&
           !loadError &&
           !placesList.some((s) => s.state === "free") && (
             <p role="alert">
@@ -391,8 +395,9 @@ export default function BookingForm({
           setError("");
         }}
         loading={loading}
-        showIndicator={showIndicator}
-        error={loadError}
+        hasSnapshot={hasSnapshot}
+        showIndicator={showIndicator && !hasSnapshot}
+        error={loadError && hasSnapshot ? "Podaci su zastarjeli. " + loadError : loadError}
       />
     </form>
   );

@@ -18,6 +18,7 @@ type Props = {
   live?: boolean;
   staff?: boolean;
   loading?: boolean;
+  hasSnapshot?: boolean;
   showIndicator?: boolean;
   error?: string;
 };
@@ -28,6 +29,7 @@ export default function RoomView({
   live,
   staff,
   loading,
+  hasSnapshot,
   showIndicator,
   error,
 }: Props) {
@@ -41,7 +43,7 @@ export default function RoomView({
   const slice = data.slice(current * 6, current * 6 + 6);
   const capacities = slice.map((s) => s.capacity).join(",");
   const plain = list || fallback;
-  const unavailable = loading || !!error;
+  const unavailable = (loading && !hasSnapshot) || !!error;
   useEffect(() => {
     if (!capacities && canvas.current) canvas.current.width = 1;
     if (fallback || !capacities) return;
@@ -96,7 +98,7 @@ export default function RoomView({
         key={s.id}
         type="button"
         className={"table " + (unavailable ? "small" : s.state) + (active ? " chosen" : "")}
-        disabled={unavailable || (!staff && s.state !== "free")}
+        disabled={loading || !!error || (!staff && s.state !== "free")}
         style={plain ? {} : { left: where[0] + "%", top: where[1] + "%" }}
         aria-label={
           staff ? "Filtriraj po stolu " + s.id + ", " + states[s.state] : label
