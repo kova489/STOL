@@ -1,5 +1,12 @@
 # Povijest promjena
 
+## 2.0.0 – Claire
+
+- Novi staklasti dizajn, 3D tlocrt bez rotacije, odabir i poništavanje te automatska provjera dostupnosti.
+- Prikaz Sada, sljedeći dolasci i uređivanje stolova za prijavljeno osoblje.
+- PostgreSQL čuva povijesni kapacitet i odbija sukobe pri rezerviranju i arhiviranju.
+- [API](docs/API.md) i [provjera obnove](docs/POSTGRES_6B.md) opisuju nove rute i kompatibilnost.
+
 ## 1.0.0 – 21. prosinca 2026.
 
 Prva lokalna stabilna verzija za školsku demonstraciju restorana Bistro Riva.

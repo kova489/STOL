@@ -7,6 +7,8 @@
 
 ## Naredbe
 
+Ako je port 3088 zauzet, prije pokretanja u PowerShellu postavi `$env:QA_PORT='31888'`. Testni poslužitelj koristi izoliranu bazu u memoriji.
+
 | Naredba | Što dokazuje |
 | --- | --- |
 | npm run check | TypeScript provjera |

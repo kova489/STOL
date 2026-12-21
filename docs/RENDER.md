@@ -1,6 +1,6 @@
 # STOL na Renderu
 
-Upute za buduću ručnu konfiguraciju. Stvaranje servisa pokreće prvu izgradnju i objavu. Za samu pripremu nemoj stvarati servis.
+Na postojećem servisu stol-kova489 pričekaj uspješan STOL QA za točan main commit. U Manual Deploy odaberi Deploy a specific commit, provjeri SHA i potvrdi Deploy. Migracija 6C već je primijenjena. Zadrži URL i postavke servisa.
 
 | Postavka | Vrijednost |
 |---|---|
@@ -24,7 +24,7 @@ Upute za buduću ručnu konfiguraciju. Stvaranje servisa pokreće prvu izgradnju
 - `SUPABASE_CA_FILE` ostavi prazno. Repozitorij uključuje javni certifikat certs/prod-ca-2021.crt. Zamijeni ga prije isteka 26. travnja 2031. ili pri promjeni izdavatelja.
 - Ne postavljaj STOL_TEST, QA_DATABASE_URL ni NODE_TLS_REJECT_UNAUTHORIZED.
 
-## Provjera nakon buduće objave
+## Provjera nakon objave
 
 Health provjerava vezu s bazom i vraća samo ok uz HTTP 200 ili 503. Nema automatskih migracija. Koristi HTTPS. Prije javnog pristupa potvrdi da posljednji pouzdani proxy postavlja stvarni IP klijenta na desni kraj X-Forwarded-For i da nema izravnog pristupa aplikaciji mimo proxyja. Express vjeruje jednom koraku. Ako mrežna topologija odstupa, prilagodi povjerenje prije uporabe.
 

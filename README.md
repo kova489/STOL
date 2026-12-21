@@ -4,9 +4,11 @@ Lokalni školski projekt za jedan izmišljeni restoran. Gost i osoblje koriste i
 
 Za produkciju pogledaj [Render postavke](docs/RENDER.md) i [postupak pripreme Supabase baze](docs/SUPABASE_MIGRATION.md). Lokalno ostavi NODE_ENV nepostavljen.
 
-## Verzija 1.0.0
+## Verzija 2.0.0
 
-Na Windowsu x64 uz Node.js 26.15.1 i Microsoft Edge prošlo je svih 16 automatiziranih testova. [Windows QA izvještaj](docs/QA_REPORT_WINDOWS.md) sadrži upute za Playwright s Edgeom, rezultate i granice provjere. [Pregled verzije](CHANGELOG.md) opisuje funkcionalnosti. Pokretač POKRENI.cmd nije zasebno testiran u toj provjeri.
+Claire prikazuje 3D tlocrt i popis stolova. Ponovni klik poništava odabir. Vidljivi prikaz osvježava se pet sekundi nakon odgovora. Osoblje može pratiti prikaz Sada, sljedeće dolaske i uređivati stolove. Uklanjanje arhivira stol uz očuvanje povijesti.
+
+Za lokalnu provjeru pokreni 'npm run qa' uz Chromium ili Edge prema [QA uputama](docs/QA.md). Paket uključuje 15 testova API-ja i pravila te 11 scenarija u pregledniku. [Proba obnove](docs/POSTGRES_6B.md) opisuje dodatnu provjeru na PostgreSQL-u 17.
 
 Git prati izvorni kod, konfiguraciju, predložak .env.example i dokumentaciju. Lokalni .env, data/, node_modules/, dist/ i testni artefakti ostaju izvan povijesti. Povratak na oznaku v1.0.0 ne vraća rezervacije.
 
@@ -51,7 +53,7 @@ Ako različiti gosti traže isti stol, baza prihvaća jedan upis i drugom vraća
 
 ## Baza i ograničenja
 
-PGlite je ugrađena izvedba PostgreSQL-a za lokalnu demonstraciju. Bez postavljanja varijabli koristi mapu data/. Za Supabase postavi DATABASE_URL u .env i spremi službeni CA u certs/prod-ca-2021.crt ili postavi SUPABASE_CA_FILE. Veza provjerava certifikat i naziv poslužitelja. Udaljena baza mora već imati pripremljenu shemu stol s tablicama i kapacitetima iz database/schema.sql te aktivnu ekstenziju btree_gist. Prije prve objave Claire primijeni database/claire.sql na postojeću shemu. Cloud migracije izvode se zasebno. Automatska inicijalizacija ostaje za PGlite i izolirani lokalni PostgreSQL stol_qa u testovima. Ne usmjeravaj to na produkciju. Stare rezervacije iz LocalStoragea nisu prenesene. Izvoz jednog dana je pregled podataka. Za kopiju cijelog lokalnog projekta i baze zaustavi proces i zasebno sačuvaj mapu data/.
+PGlite je ugrađena izvedba PostgreSQL-a za lokalnu demonstraciju. Bez postavljanja varijabli koristi mapu data/. Za Supabase postavi DATABASE_URL u .env i spremi službeni CA u certs/prod-ca-2021.crt ili postavi SUPABASE_CA_FILE. Veza provjerava certifikat i naziv poslužitelja. Udaljena baza mora već imati pripremljenu shemu stol s tablicama i kapacitetima iz database/schema.sql te aktivnu ekstenziju btree_gist. Produkcijska shema već uključuje database/claire.sql iz faze 6C. Pri objavi preskoči migraciju. Cloud migracije izvode se zasebno. Automatska inicijalizacija ostaje za PGlite i izolirani lokalni PostgreSQL stol_qa u testovima. Ne usmjeravaj to na produkciju. Stare rezervacije iz LocalStoragea nisu prenesene. Izvoz jednog dana je pregled podataka. Za kopiju cijelog lokalnog projekta i baze zaustavi proces i zasebno sačuvaj mapu data/.
 
 Aplikacija ima zajednički privremeni kod osoblja i sesije na poslužitelju koje traju četiri sata. Ne sadrži individualne račune ni administraciju zaposlenika. Lokalni poslužitelj nije javno dostupan. Objavu, stvarne podatke, Supabase Auth, hosting i produkcijske tajne ostavi za zaseban korak. Izvorni ZIP ostaje neizmijenjen.
 
