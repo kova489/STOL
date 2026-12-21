@@ -11,8 +11,8 @@
 | --- | --- |
 | npm run check | TypeScript provjera |
 | npm run build | Vite izrađuje dist |
-| npm test | 3 testa zajedničkih pravila i 8 API/integracijskih testova |
-| npm run qa:ui | 5 Playwright scenarija nakon builda, privremeni poslužitelj na portu 3088 |
+| npm test | 4 testa zajedničkih pravila i 11 API/integracijskih testova |
+| npm run qa:ui | 11 Playwright scenarija nakon builda, privremeni poslužitelj na portu 3088 |
 | npm run qa | Sve četiri prethodne provjere redom |
 | npm run qa:latency | Mjerenje samo na novom lokalnom procesu i bazi u memoriji |
 

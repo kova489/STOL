@@ -170,3 +170,24 @@ test("Samo osoblje mijenja stolove, povijest ostaje i nakon arhiviranja", async 
   assert.deepEqual((await post(input, key).expect(201)).body, saved.body);
   assert.equal((await list(input.date)).body.find((r: {id:string}) => r.id === saved.body.id).status, "cancelled");
 });
+
+test("Istodobna rezervacija i promjena stola ne mogu obje uspjeti", async () => {
+  for (const action of ["edit", "remove"]) {
+    await staff.post("/api/tables").send({ action: "add", capacity: 4 }).expect(200);
+    const tableId = (await db.inventory()).at(-1)!.id;
+    const [booking, change] = await Promise.all([
+      post({ ...p, tableId }),
+      staff.post("/api/tables").send({ action, id: tableId, capacity: 2 }),
+    ]);
+    if (booking.status === 201) {
+      assert.equal(change.status, 409);
+      await staff.patch("/api/reservations/" + booking.body.id)
+        .send({ status: "cancelled" }).expect(200);
+    } else {
+      assert.ok([400, 409].includes(booking.status));
+      assert.equal(change.status, 200);
+    }
+    if (action === "edit" || change.status === 409)
+      await staff.post("/api/tables").send({ action: "remove", id: tableId }).expect(200);
+  }
+});
