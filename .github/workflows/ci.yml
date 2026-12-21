@@ -5,7 +5,7 @@ permissions:
 jobs:
   checks:
     timeout-minutes: 12
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
