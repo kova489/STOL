@@ -1,0 +1,24 @@
+waiting for server to start.... done
+server started
+
+> stol@1.0.0 qa:api
+> node --test qa/api.test.ts
+
+✔ Javni prikaz ne otkriva imena, kapacitet i zauzetost imaju točne oznake (16.333357ms)
+✔ Dvije osobe istodobno traže stol preko weba i telefona (19.586867ms)
+✔ Paralelni duplikati i ponavljanje nakon gubitka odgovora (19.369316ms)
+✔ Zauzeće s obje strane intervala, dopuštena točna granica (33.538327ms)
+✔ Valjanost, kapacitet i izvor unosa kontroliraju se na poslužitelju (33.570134ms)
+✔ Bez prijave nema čitanja, telefonskog upisa ni promjene (16.269923ms)
+✔ Nedopušten prijelaz, otkazivanje, ponovno rezerviranje, dolazak i završetak (44.167585ms)
+✔ Ponovno otvaranje lokalne baze čuva rezervaciju (2314.686358ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2965.419689
+waiting for server to shut down.... done
+server stopped

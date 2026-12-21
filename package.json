@@ -1,0 +1,42 @@
+{
+  "name": "stol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env server/start.ts",
+    "dev": "npm run build && npm start",
+    "check": "tsc --noEmit",
+    "test": "node --test qa/api.test.ts qa/rules.test.ts",
+    "qa:api": "node --test qa/api.test.ts",
+    "qa:ui": "playwright test",
+    "qa": "npm run check && npm run build && npm test && npm run qa:ui",
+    "qa:latency": "node qa/latency.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "express": "^5.3.0",
+    "lucide-react": "^0.562.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  }
+}

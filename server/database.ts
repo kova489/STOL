@@ -1,0 +1,104 @@
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+import pg from "pg";
+import {
+  clock,
+  minutes,
+  tables,
+  transitions,
+  type Booking,
+  type Input,
+  type Status,
+} from "../shared/rules.ts";
+
+export async function connect(directory?: string, url?: string) {
+  const sql = await readFile(
+    new URL("../database/schema.sql", import.meta.url),
+    "utf8",
+  );
+  const pool = url
+    ? new pg.Pool({ connectionString: url, max: 10 })
+    : undefined;
+  const local = pool
+    ? undefined
+    : new PGlite(directory ?? "memory://", { extensions: { btree_gist } });
+  if (pool) await pool.query(sql);
+  else await local!.exec(sql);
+  async function rows<T>(
+    statement: string,
+    args: unknown[] = [],
+  ): Promise<T[]> {
+    const result = pool
+      ? await pool.query(statement, args)
+      : await local!.query(statement, args);
+    return result.rows as T[];
+  }
+  const configured = await rows<{ id: number; capacity: number }>(
+    "SELECT id,capacity FROM stol.tables ORDER BY id",
+  );
+  if (JSON.stringify(configured) !== JSON.stringify(tables))
+    throw Error("Uskladi kapacitete u bazi i shared/rules.ts.");
+  const fields =
+    'id, day::text as date, start_min, table_id AS "tableId", party_size AS "partySize", guest_name AS "guestName",source,status';
+  type Row = Omit<Booking, "time"> & { start_min: number };
+  const booking = ({ start_min, ...data }: Row): Booking => ({
+    ...data,
+    time: clock(start_min),
+  });
+  return {
+    close: () => (pool ? pool.end() : local!.close()),
+    health: () => rows("SELECT 1"),
+    async busy(date: string, time: string) {
+      const hits = await rows<{ table_id: number }>(
+        `SELECT table_id FROM stol.bookings WHERE day=$1 AND status IN ('confirmed','arrived') AND int4range(start_min,start_min+90,'[)') && int4range($2::int,$2::int+90,'[)')`,
+        [date, minutes(time)],
+      );
+      return hits.map((r) => r.table_id);
+    },
+    async list(day: string) {
+      return (
+        await rows<Row>(
+          `SELECT ${fields} FROM stol.bookings WHERE day=$1 ORDER BY start_min,table_id,created_at`,
+          [day],
+        )
+      ).map(booking);
+    },
+    async find(key: string) {
+      const [r] = await rows<Row>(
+        `SELECT ${fields} FROM stol.bookings WHERE request_key=$1`,
+        [key],
+      );
+      return r && booking(r);
+    },
+    async create(key: string, p: Input, source: Booking["source"]) {
+      // Jedan INSERT je atomski. PostgreSQL odlučuje i kad dva procesa pišu istodobno.
+      const [r] = await rows<Row>(
+        `INSERT INTO stol.bookings(request_key,day,start_min,table_id,capacity,party_size,guest_name,source)
+     SELECT $1,$2,$3,id,capacity,$5,$6,$7 FROM stol.tables WHERE id=$4
+     RETURNING ${fields}`,
+        [
+          key,
+          p.date,
+          minutes(p.time),
+          p.tableId,
+          p.partySize,
+          p.guestName,
+          source,
+        ],
+      );
+      return booking(r);
+    },
+    async change(id: string, status: Status) {
+      const allowed = (Object.keys(transitions) as Status[]).filter((s) =>
+        transitions[s].includes(status),
+      );
+      const [r] = await rows<Row>(
+        `UPDATE stol.bookings SET status=$2 WHERE id=$1 AND status=ANY($3::text[]) RETURNING ${fields}`,
+        [id, status, allowed],
+      );
+      return r && booking(r);
+    },
+  };
+}
+export type DB = Awaited<ReturnType<typeof connect>>;

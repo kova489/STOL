@@ -1,0 +1,7 @@
+
+> stol@1.0.0 qa:latency
+> node qa/latency.ts
+
+{ node: 'v24.24.0', platform: 'linux', arch: 'x64', bytes: 821 }
+{ parallel: 1, ok: 100, errors: 0, p50_ms: '2.17', p95_ms: '3.70' }
+{ parallel: 10, ok: 100, errors: 0, p50_ms: '17.84', p95_ms: '50.49' }

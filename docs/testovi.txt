@@ -1,0 +1,63 @@
+
+> stol@1.0.0 qa
+> npm run check && npm run build && npm test && npm run qa:ui
+
+
+> stol@1.0.0 check
+> tsc --noEmit
+
+
+> stol@1.0.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1707 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                               0.46 kB │ gzip:  0.30 kB
+dist/assets/fraunces-vietnamese-wght-normal-C9DpIQ5T.woff2   11.68 kB
+dist/assets/dm-sans-latin-ext-wght-normal-BOFOeGcA.woff2     18.23 kB
+dist/assets/fraunces-latin-ext-wght-normal-BEz0SrGU.woff2    33.50 kB
+dist/assets/fraunces-latin-wght-normal-rT_7SC_4.woff2        36.44 kB
+dist/assets/dm-sans-latin-wght-normal-Xz1IZZA0.woff2         36.93 kB
+dist/assets/index-ux8WyMmm.css                               11.14 kB │ gzip:  3.53 kB
+dist/assets/index--uaVZgmC.js                               244.47 kB │ gzip: 77.85 kB
+✓ built in 2.28s
+
+> stol@1.0.0 test
+> node --test qa/api.test.ts qa/rules.test.ts
+
+✔ Javni prikaz ne otkriva imena, kapacitet i zauzetost imaju točne oznake (26.064596ms)
+✔ Dvije osobe istodobno traže stol preko weba i telefona (23.355194ms)
+✔ Paralelni duplikati i ponavljanje nakon gubitka odgovora (20.729432ms)
+✔ Zauzeće s obje strane intervala, dopuštena točna granica (31.72042ms)
+✔ Valjanost, kapacitet i izvor unosa kontroliraju se na poslužitelju (25.453136ms)
+✔ Bez prijave nema čitanja, telefonskog upisa ni promjene (14.67433ms)
+✔ Nedopušten prijelaz, otkazivanje, ponovno rezerviranje, dolazak i završetak (37.969641ms)
+✔ Ponovno otvaranje lokalne baze čuva rezervaciju (1268.099064ms)
+✔ Zimsko i ljetno vrijeme grada Splita (14.670106ms)
+✔ Radno vrijeme i zatvaranje (0.165937ms)
+✔ Stvarni kalendarski dani i početak u prošlosti (0.793536ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3248.069438
+
+> stol@1.0.0 qa:ui
+> playwright test
+
+
+Running 5 tests using 1 worker
+
+  ✓  1 qa/flow.spec.ts:18:1 › Odvojene sesije gosta i konobara prikazuju isti broj potvrde, otkaz oslobađa stol (910ms)
+  ✓  2 qa/flow.spec.ts:38:1 › Mobilna rezervacija za četiri osobe i navigacija tipkovnicom (503ms)
+  ✓  3 qa/flow.spec.ts:59:1 › Odgovor izgubljen nakon upisa, ponovni pokušaj poslije osvježavanja stranice (593ms)
+  ✓  4 qa/flow.spec.ts:81:1 › Telefonski unos, dolazak, završetak i odjava (939ms)
+  ✓  5 qa/flow.spec.ts:93:1 › Zastarjeli prikaz nakon druge rezervacije prikazuje sukob (819ms)
+
+  5 passed (8.5s)
