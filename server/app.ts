@@ -92,7 +92,10 @@ export function makeApp(db: DB, staffCode: string, logging = false, production =
     const token =
       req.headers.cookie?.match(/(?:^|; *)stol=([a-f0-9]+)/)?.[1] ?? "";
     if ((sessions.get(token) ?? 0) <= Date.now())
-      return res.status(401).json({ error: "Prijavi se kao osoblje." });
+      return res.status(401).json({
+        error: "Prijavi se kao osoblje.",
+        ...(staffCode === "1234" ? { publicDemo: true } : {}),
+      });
     res.locals.token = token;
     next();
   };

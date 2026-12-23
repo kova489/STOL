@@ -1,60 +1,101 @@
-# STOL. | Claire, Split
+# STOL · Claire
 
-Lokalni školski projekt za jedan izmišljeni restoran. Gost i osoblje koriste istu bazu. Poslužitelj sluša na ovom računalu. Za nastavu koristi izmišljene podatke.
+Web-aplikacija za rezervaciju stolova u restoranu Claire u Splitu. Gost bira konkretan stol, a osoblje na istom rasporedu prati internetske i telefonske rezervacije.
 
-Za produkciju pogledaj [Render postavke](docs/RENDER.md) i [postupak pripreme Supabase baze](docs/SUPABASE_MIGRATION.md). Lokalno ostavi NODE_ENV nepostavljen.
+**[Otvori aplikaciju](https://stol-kova489.onrender.com)** · [Provjeri vezu s bazom](https://stol-kova489.onrender.com/api/health)
 
-## Verzija 2.0.0
+Školski projekt · Mateo Kovačević, 4.d
 
-Claire prikazuje 3D tlocrt i popis stolova. Ponovni klik poništava odabir. Vidljivi prikaz osvježava se pet sekundi nakon odgovora. Osoblje može pratiti prikaz Sada, sljedeće dolaske i uređivati stolove. Uklanjanje arhivira stol uz očuvanje povijesti.
+## Rezervacija iz perspektive gosta
 
-Za lokalnu provjeru pokreni 'npm run qa' uz Chromium ili Edge prema [QA uputama](docs/QA.md). Paket uključuje 15 testova API-ja i pravila te 13 scenarija u pregledniku. [Proba obnove](docs/POSTGRES_6B.md) opisuje dodatnu provjeru na PostgreSQL-u 17.
+1. Odaberi datum, vrijeme i broj gostiju od 1 do 8. Restoran radi od 12 do 23 sata. Rezervacija traje 90 minuta pa je posljednji početak u 21:30 po splitskom vremenu.
+2. U **3D tlocrtu** ili **Popisu** odaberi slobodan stol. Ponovni klik poništava odabir. Možeš mijenjati prikaz bez pomicanja ostatka obrasca.
+3. Unesi ime, potvrdi rezervaciju i sačuvaj broj potvrde. Za školsku demonstraciju koristi izmišljene podatke.
 
-Git prati izvorni kod, konfiguraciju, predložak .env.example i dokumentaciju. Lokalni .env, data/, node_modules/, dist/ i testni artefakti ostaju izvan povijesti. Povratak na oznaku v1.0.0 ne vraća rezervacije.
+Odabir stola još ne zauzima termin. Ako netko u međuvremenu potvrdi isti stol, aplikacija će zatražiti novi odabir.
 
-## Od praznog računala do prve rezervacije
+## Osoblje
 
-1. Na Windowsu instaliraj [Node.js](https://nodejs.org/) 24 LTS ili noviji. Ako ga već imaš, provjeri verziju naredbom `node -v`. VS Code je praktičan za učenje i uređivanje.
-2. Raspakiraj cijelu mapu STOL. Dvaput klikni POKRENI.cmd. Prvi put treba internet za npm pakete. Skripta izgradi React i pokrene Express. Ako vidiš grešku, ostavi prozor otvoren i pogledaj zadnju poruku.
-3. Otvori http://127.0.0.1:3000 u pregledniku. Ostaviti terminal otvoren tijekom rada. Izravno otvaranje index.html ne pokreće API.
-4. Odaberi sutra u 19:00, četiri osobe i stol 3. Upiši Gost 1, potvrdi i kopiraj broj potvrde. U drugom privatnom prozoru otvori istu adresu i odaberi Osoblje. Prepiši privremeni kod iz terminala, odaberi sutrašnji datum i potraži potvrdu.
-5. U 20:00 stol je još zauzet. U 20:30 je dostupan. Otkaži ga u sučelju osoblja pa osvježi tlocrt za 19:00. Isti se stol ponovno može rezervirati. Na rasporedu je gumb Osvježi za promjene iz drugih prozora.
-6. Zaustavi poslužitelj tipkama Ctrl+C. Rezervacije ostaju u mapi data. Novi proces daje novi kod i prijave prestaju vrijediti. Nemoj istodobno otvarati dva procesa nad istom mapom.
+U javnom školskom načinu ispod polja za prijavu piše **Mali hint: 1234**. Svi posjetitelji tada mogu pregledavati i mijenjati zajednički raspored i stolove. Koristi samo izmišljena imena. [Otvori Osoblje](https://stol-kova489.onrender.com/#osoblje)
 
-### Ručno pokretanje u terminalu
+| Prikaz ili radnja | Što omogućuje |
+| --- | --- |
+| **Sada** | Prikaz trenutačne situacije u restoranu. Razlikuje slobodne stolove, započete termine bez evidentiranog dolaska i stolove za kojima su gosti stigli. |
+| **Sljedeći dolazak** | Prikazuje sve grupe u najbližem potvrđenom terminu, neovisno o filtrima dnevnog rasporeda. |
+| **Dnevni raspored** | Pretraživanje i filtriranje rezervacija, telefonski unos, otkazivanje, evidentiranje dolaska, nedolaska i završetka posjeta. |
+| **Uredi stolove** | Dodavanje, promjena kapaciteta i arhiviranje. Povijest rezervacija ostaje sačuvana. |
 
-Otvori mapu sa sadržajem package.json. U Windows Command Promptu ili na macOS-u / Linuxu upiši redom
+Stol s aktivnom rezervacijom ne može se arhivirati. Ako je za njega rezervirano četvero mjesta, kapacitet se ne može smanjiti na tri.
+
+## Kako sustav radi
+
+```mermaid
+flowchart TD
+    G[Gost] --> R[React u pregledniku]
+    O[Osoblje] --> R
+    R <-->|HTTPS i JSON| E[Node.js i Express na Renderu]
+    E <-->|SQL preko TLS veze| P[(PostgreSQL na Supabaseu)]
+```
+
+- **React i TypeScript** upravljaju obrascem, tlocrtom i rasporedom. Vite priprema datoteke koje poslužitelj isporučuje pregledniku.
+- **Express** provjerava unos, ovlasti, radno vrijeme i kapacitet. Gost nema izravan pristup bazi.
+- **PostgreSQL** sprječava preklapanje aktivnih rezervacija čak i kad dva zahtjeva stignu istodobno. Za lokalni razvoj dostupan je PGlite.
+
+### Primjer dviju rezervacija
+
+Ako je stol 3 rezerviran u 19:00, zahtjev za 20:00 preklapa se s postojećim terminom i vraća HTTP 409. U 20:30 prethodni termin završava pa nova rezervacija može početi. Ako se nakon upisa izgubi odgovor, ponavljanje istog zahtjeva s istim ključem `Idempotency-Key` omogućuje dohvat postojeće potvrde bez dvostrukog upisa.
+
+### Osvježavanje dostupnosti
+
+Otvoreni prikaz periodično dohvaća podatke u pozadini, s razmakom od pet sekundi. Dok odgovor stiže, stolovi zadržavaju prethodne boje i statuse. Potvrda čeka provjeru dostupnosti. Ako dohvat ne uspije, sučelje označava zastarjele podatke.
+
+Kratkotrajna predmemorija od pet sekundi ubrzava povratak na prethodni termin. Kod brzih promjena odabira aplikacija čeka 150 ms prije slanja upita i prekida zastarjele zahtjeve.
+
+## Lokalno pokretanje
+
+Preporučeni su Node.js 24 i npm. Za lokalnu probu koristi čistu kopiju projekta bez produkcijskog okruženja i bez postavljenog `DATABASE_URL`.
 
 ```sh
+git clone https://github.com/kova489/STOL.git
+cd STOL
 npm ci
 npm run dev
 ```
 
-U PowerShellu možeš koristiti npm.cmd umjesto npm. Naredba dev izgradi sučelje i pokrene poslužitelj. Nakon izmjena zaustavi proces i ponovno pokreni dev. Kad sučelje već postoji u dist/, dovoljan je npm start. Ako je port zauzet, kopiraj .env.example u .env, promijeni PORT i otvori adresu koju terminal ispiše.
+Otvori [localhost na portu 3000](http://127.0.0.1:3000). Terminal ostavi otvoren dok aplikacija radi. Za zaustavljanje pritisni Ctrl+C. U Windows PowerShellu možeš koristiti `npm.cmd` umjesto `npm`.
 
-## Koji je dio za što?
+## Karta projekta
 
-| Otvori | Što pratiš |
+| Putanja | Sadržaj |
 | --- | --- |
-| client/main.tsx | Odabir prikaza gosta i osoblja u Reactu |
-| client/BookingForm.tsx | Odabir stola, slanje obrasca i provjera nakon prekida |
-| client/api.ts | fetch, JSON i identifikator pokušaja |
-| server/app.ts | Express rute, provjera podataka i sesije osoblja |
-| server/database.ts | Parametrizirani SQL upiti |
-| database/schema.sql | Tablice i zabrana preklapanja |
-| shared/rules.ts | Zona Europe/Zagreb, radno vrijeme i statusi |
-| qa/ i .codex/agents/ | Izvršivi testovi te zasebne upute QA agentima |
+| `client/` | React komponente, prikazi gosta i osoblja te pozivi API-ju |
+| `server/` | Pokretanje poslužitelja, Express rute i pristup podacima |
+| `shared/` | Zajednička pravila za termine, vrijeme i podatke |
+| `database/` | SQL shema i migracija za Claire |
+| `qa/` | Testovi pravila, API-ja i sučelja te mjerenja latencije |
+| `.codex/agents/` | Uloge za provjeru API-ja, sučelja i neovisni pregled rezultata |
+| `.github/workflows/` | Automatizirane provjere na GitHubu |
+| `docs/` | Tehničke upute i izvještaji o provjerama |
 
-## Jedan primjer za usmenu obranu
+## Provjera kvalitete
 
-Kad gost klikne Potvrdi, React šalje JSON na POST /api/reservations. Express provjerava datum i kapacitet. Baza u jednom upisu provjerava ključ zahtjeva i zauzetost. Tek nakon uspješnog spremanja React dobiva broj potvrde. Konobar koristi prijavljenu sesiju i dohvaća taj broj za odabrani dan.
+Pokreni u razvojnom okruženju s izoliranim testnim podacima.
 
-Ako različiti gosti traže isti stol, baza prihvaća jedan upis i drugom vraćamo 409. Ako je gost izgubio odgovor nakon spremanja, gumb Provjeri ishod ponavlja isti zahtjev s istim ključem. Tako gost dobiva prvotni broj potvrde. Taj broj je potvrda izvornog upisa. Trenutačni status prikazuje osoblje.
+```sh
+npx playwright install chromium
+npm run qa
+```
 
-## Baza i ograničenja
+Naredba provjerava TypeScript, gradi aplikaciju, pokreće testove poslovnih pravila i API-ja te provjerava korisničke scenarije u Playwrightu. Za mjerenje vremena odgovora koristi `npm run qa:latency`.
 
-PGlite je ugrađena izvedba PostgreSQL-a za lokalnu demonstraciju. Bez postavljanja varijabli koristi mapu data/. Za Supabase postavi DATABASE_URL u .env i spremi službeni CA u certs/prod-ca-2021.crt ili postavi SUPABASE_CA_FILE. Veza provjerava certifikat i naziv poslužitelja. Udaljena baza mora već imati pripremljenu shemu stol s tablicama i kapacitetima iz database/schema.sql te aktivnu ekstenziju btree_gist. Produkcijska shema već uključuje database/claire.sql iz faze 6C. Pri objavi preskoči migraciju. Cloud migracije izvode se zasebno. Automatska inicijalizacija ostaje za PGlite i izolirani lokalni PostgreSQL stol_qa u testovima. Ne usmjeravaj to na produkciju. Stare rezervacije iz LocalStoragea nisu prenesene. Izvoz jednog dana je pregled podataka. Za kopiju cijelog lokalnog projekta i baze zaustavi proces i zasebno sačuvaj mapu data/.
+Za provjeru javnog načina postavi `STAFF_CODE=1234` u lokalnom `.env` prije pokretanja. Druga vrijednost skriva hint i postaje jedini važeći kod.
 
-Aplikacija ima zajednički privremeni kod osoblja i sesije na poslužitelju koje traju četiri sata. Ne sadrži individualne račune ni administraciju zaposlenika. Lokalni poslužitelj nije javno dostupan. Objavu, stvarne podatke, Supabase Auth, hosting i produkcijske tajne ostavi za zaseban korak. Izvorni ZIP ostaje neizmijenjen.
+U lokalnoj provjeri za reviziju `91bede9` prošlo je **28 od 28 testova**. Od toga 15 pokriva API i poslovna pravila, a 13 provjerava sučelje. [GitHub Actions](https://github.com/kova489/STOL/actions) prikazuje rezultate za pojedine revizije.
 
-Za praktičan rad s AI-jem otvori docs/QA.md i PRVI-ZADATAK.txt. Testovi rade i bez Codexa.
+## Objava
+
+Render pokreće aplikaciju iz grane `main`. Objava se pokreće ručno nakon provjera. Sama promjena na GitHubu ne mijenja aktivnu verziju na Renderu. Nakon mirovanja prvo otvaranje može potrajati.
+
+Produkcijska baza koristi zasebno pripremljenu shemu. Prije promjena sheme provjeri sigurnosnu kopiju i postupak obnove. Lokalne postavke, tajne i sigurnosne kopije ostaju izvan repozitorija.
+
+[Postavljanje Rendera](docs/RENDER.md) · [Migracija na Supabase](docs/SUPABASE_MIGRATION.md) · [Provjere kvalitete](docs/QA.md)

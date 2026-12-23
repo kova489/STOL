@@ -44,6 +44,7 @@ export default function Staff({ start }: { start: string }) {
   const [notice, notify] = useState("");
   const [stale, flag] = useState(false);
   const [code, setCode] = useState("");
+  const [publicDemo, setPublicDemo] = useState(false);
   const [login, setLogin] = useState(false);
   const [rows, setRows] = useState<Booking[]>([]);
   const [error, setError] = useState("");
@@ -63,6 +64,7 @@ export default function Staff({ start }: { start: string }) {
   };
   function fail(e: unknown) {
     if (e instanceof ApiError && e.status === 401) {
+      setPublicDemo(e.publicDemo);
       setLogin(true);
       setRows([]);
       setCall(false);
@@ -99,6 +101,7 @@ export default function Staff({ start }: { start: string }) {
       } catch (e) {
         if (!active) return;
         if (e instanceof ApiError && e.status === 401) {
+          setPublicDemo(e.publicDemo);
           setLogin(true);
           setRows([]);
           setCall(false);
@@ -215,12 +218,16 @@ export default function Staff({ start }: { start: string }) {
           Kod osoblja
           <input
             type="password"
-            autoComplete="current-password"
+            autoComplete={publicDemo ? "off" : "current-password"}
+            aria-describedby={publicDemo ? "staff-hint" : undefined}
             required
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
         </label>
+        {publicDemo && (
+          <small id="staff-hint" style={{ fontSize: "0.85rem" }}>Mali hint: 1234</small>
+        )}
         {error && <p role="alert">{error}</p>}
         <button className="primary">
           Prijavi se <ArrowRight />

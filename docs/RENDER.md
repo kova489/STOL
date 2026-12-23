@@ -20,7 +20,7 @@ Na postojećem servisu stol-kova489 pričekaj uspješan STOL QA za točan main c
 - Node.js 24 odabire datoteka `.node-version`. Ukloni eventualnu drugačiju vrijednost NODE_VERSION na Renderu.
 - `PORT` postavlja Render. Zadana produkcijska vrijednost je 10000.
 - `DATABASE_URL` postavi kao tajnu. Koristi Supabase Session pooler, port 5432, s URL-kodiranom lozinkom i pripremljenom shemom stol. Dopušten je samo parametar sslmode. Aplikacija uvijek provjerava CA i naziv poslužitelja.
-- `STAFF_CODE` postavi kao zasebnu tajnu s dugom nasumičnom vrijednošću. Obje su tajne obvezne. Ne koristi prefiks VITE_ ni argumente naredbi za tajne.
+- Za javnu školsku demonstraciju postavi `STAFF_CODE=1234` i ponovno pokreni servis s novim kodom aplikacije. Svi posjetitelji tada imaju pristup rezervacijama i uređivanju stolova. Koristi isključivo izmišljene podatke. Za privatni način zamijeni vrijednost dugim nasumičnim kodom i ponovno pokreni servis. Hint se prikazuje samo u javnom načinu. Nemoj koristiti prefiks VITE_ za tajne.
 - `SUPABASE_CA_FILE` ostavi prazno. Repozitorij uključuje javni certifikat certs/prod-ca-2021.crt. Zamijeni ga prije isteka 26. travnja 2031. ili pri promjeni izdavatelja.
 - Ne postavljaj STOL_TEST, QA_DATABASE_URL ni NODE_TLS_REJECT_UNAUTHORIZED.
 

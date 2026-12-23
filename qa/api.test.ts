@@ -191,3 +191,17 @@ test("Istodobna rezervacija i promjena stola ne mogu obje uspjeti", async () => 
       await staff.post("/api/tables").send({ action: "remove", id: tableId }).expect(200);
   }
 });
+
+test("Hint vrijedi samo za javni školski kod", async () => {
+  const path = "/api/staff/overview?date=now";
+  const privateResponse = await guest.get(path).expect(401);
+  assert.equal(privateResponse.body.publicDemo, undefined);
+  const demo = request.agent(makeApp(db, "1234"));
+  const prompt = await demo.get(path).expect(401);
+  assert.equal(prompt.body.publicDemo, true);
+  await demo.post("/api/login").send({ code: "test-code" }).expect(401);
+  await demo.post("/api/login").send({ code: "1234" }).expect(200);
+  await demo.get(path).expect(200);
+  await demo.post("/api/logout").send({}).expect(200);
+  await demo.get(path).expect(401);
+});

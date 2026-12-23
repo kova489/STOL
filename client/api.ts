@@ -1,5 +1,6 @@
 export class ApiError extends Error {
   status = 0;
+  publicDemo = false;
 }
 export async function api<T>(
   url: string,
@@ -27,6 +28,7 @@ export async function api<T>(
   if (!response.ok) {
     const error = new ApiError(data.error || "Zahtjev nije uspio.");
     error.status = response.status;
+    error.publicDemo = data.publicDemo === true;
     throw error;
   }
   return data;
