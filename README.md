@@ -65,6 +65,4 @@ Razvoj je organiziran u Visual Studio Codeu uz pomoć Codexa. Glavni agent koord
 
 STOL je školski projekt za jedan restoran. U javnom demonstracijskom načinu svi posjetitelji mogu pristupiti funkcijama osoblja i mijenjati zajednički raspored. Taj je način rada namijenjen isključivo izmišljenim podacima.
 
-[Postavljanje na Renderu](docs/RENDER.md) · [Migracija baze na Supabase](docs/SUPABASE_MIGRATION.md) · [Postupak testiranja](docs/QA.md)
-
 **Autor projekta** · Mateo Kovačević, 4.d
