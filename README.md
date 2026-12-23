@@ -1,101 +1,70 @@
-# STOL · Claire
+# STOL – sustav za rezervaciju stolova
 
-Web-aplikacija za rezervaciju stolova u restoranu Claire u Splitu. Gost bira konkretan stol, a osoblje na istom rasporedu prati internetske i telefonske rezervacije.
+[Web-aplikacija](https://stol-kova489.onrender.com) · [Dokumentacija API-ja](docs/API.md) · [Rezultati automatiziranih provjera](https://github.com/kova489/STOL/actions)
 
-**[Otvori aplikaciju](https://stol-kova489.onrender.com)** · [Provjeri vezu s bazom](https://stol-kova489.onrender.com/api/health)
+STOL objedinjuje internetske i telefonske rezervacije u jednom rasporedu za izmišljeni restoran **Claire** u Splitu. Gost može odabrati konkretan stol, a osoblje prati zauzetost, evidentira dolaske i planira sljedeće termine.
 
-Školski projekt · Mateo Kovačević, 4.d
+Glavni tehnički izazov nastaje kada gost na internetu i član osoblja tijekom telefonskog razgovora istodobno pokušaju rezervirati isti stol. Oboje mogu vidjeti slobodan termin. Sustav zato provjerava preklapanje i pri upisu u bazu, gdje samo jedna od dviju konkurentnih rezervacija može biti potvrđena.
 
-## Rezervacija iz perspektive gosta
+## Kako restoran upravlja rezervacijama
 
-1. Odaberi datum, vrijeme i broj gostiju od 1 do 8. Restoran radi od 12 do 23 sata. Rezervacija traje 90 minuta pa je posljednji početak u 21:30 po splitskom vremenu.
-2. U **3D tlocrtu** ili **Popisu** odaberi slobodan stol. Ponovni klik poništava odabir. Možeš mijenjati prikaz bez pomicanja ostatka obrasca.
-3. Unesi ime, potvrdi rezervaciju i sačuvaj broj potvrde. Za školsku demonstraciju koristi izmišljene podatke.
+**Gost** odabire datum, vrijeme i broj osoba. Interaktivni 3D tlocrt i popis prikazuju iste podatke o stolovima te razlikuju zauzete stolove od onih koji su premali za odabranu grupu. Nakon uspješnog upisa gost dobiva broj potvrde koji osoblje može pronaći u rasporedu.
 
-Odabir stola još ne zauzima termin. Ako netko u međuvremenu potvrdi isti stol, aplikacija će zatražiti novi odabir.
+**Osoblje** u dnevnom rasporedu pretražuje i filtrira rezervacije te unosi telefonske dogovore. Prikaz *Sada* razlikuje slobodan stol, stol za koji je termin počeo, ali gosti još nisu stigli, i stol za kojim gosti već sjede. Prikaz *Sljedeći dolazak* izdvaja sve grupe koje stižu u najbližem potvrđenom terminu, neovisno o trenutačnim filtrima.
 
-## Osoblje
+**Promjene u restoranu** utječu i na buduće rezervacije. Osoblje može dodavati stolove, mijenjati kapacitet i arhivirati stolove uz očuvanje povijesti. Sustav odbija arhiviranje stola s aktivnom rezervacijom i smanjenje kapaciteta ispod broja osoba u rezerviranoj grupi.
 
-U javnom školskom načinu ispod polja za prijavu piše **Mali hint: 1234**. Svi posjetitelji tada mogu pregledavati i mijenjati zajednički raspored i stolove. Koristi samo izmišljena imena. [Otvori Osoblje](https://stol-kova489.onrender.com/#osoblje)
+## Arhitektura sustava
 
-| Prikaz ili radnja | Što omogućuje |
-| --- | --- |
-| **Sada** | Prikaz trenutačne situacije u restoranu. Razlikuje slobodne stolove, započete termine bez evidentiranog dolaska i stolove za kojima su gosti stigli. |
-| **Sljedeći dolazak** | Prikazuje sve grupe u najbližem potvrđenom terminu, neovisno o filtrima dnevnog rasporeda. |
-| **Dnevni raspored** | Pretraživanje i filtriranje rezervacija, telefonski unos, otkazivanje, evidentiranje dolaska, nedolaska i završetka posjeta. |
-| **Uredi stolove** | Dodavanje, promjena kapaciteta i arhiviranje. Povijest rezervacija ostaje sačuvana. |
-
-Stol s aktivnom rezervacijom ne može se arhivirati. Ako je za njega rezervirano četvero mjesta, kapacitet se ne može smanjiti na tri.
-
-## Kako sustav radi
+Aplikacija ima tri sloja. Korisničko sučelje radi u pregledniku, poslužitelj na Renderu obrađuje zahtjeve, a PostgreSQL na Supabaseu trajno čuva podatke. Oba korisnička sučelja pristupaju bazi preko istog API-ja.
 
 ```mermaid
 flowchart TD
-    G[Gost] --> R[React u pregledniku]
-    O[Osoblje] --> R
-    R <-->|HTTPS i JSON| E[Node.js i Express na Renderu]
+    G[Sučelje gosta] <-->|HTTPS · JSON| E[Node.js i Express na Renderu]
+    O[Sučelje osoblja] <-->|HTTPS · JSON| E
     E <-->|SQL preko TLS veze| P[(PostgreSQL na Supabaseu)]
 ```
 
-- **React i TypeScript** upravljaju obrascem, tlocrtom i rasporedom. Vite priprema datoteke koje poslužitelj isporučuje pregledniku.
-- **Express** provjerava unos, ovlasti, radno vrijeme i kapacitet. Gost nema izravan pristup bazi.
-- **PostgreSQL** sprječava preklapanje aktivnih rezervacija čak i kad dva zahtjeva stignu istodobno. Za lokalni razvoj dostupan je PGlite.
-
-### Primjer dviju rezervacija
-
-Ako je stol 3 rezerviran u 19:00, zahtjev za 20:00 preklapa se s postojećim terminom i vraća HTTP 409. U 20:30 prethodni termin završava pa nova rezervacija može početi. Ako se nakon upisa izgubi odgovor, ponavljanje istog zahtjeva s istim ključem `Idempotency-Key` omogućuje dohvat postojeće potvrde bez dvostrukog upisa.
-
-### Osvježavanje dostupnosti
-
-Otvoreni prikaz periodično dohvaća podatke u pozadini, s razmakom od pet sekundi. Dok odgovor stiže, stolovi zadržavaju prethodne boje i statuse. Potvrda čeka provjeru dostupnosti. Ako dohvat ne uspije, sučelje označava zastarjele podatke.
-
-Kratkotrajna predmemorija od pet sekundi ubrzava povratak na prethodni termin. Kod brzih promjena odabira aplikacija čeka 150 ms prije slanja upita i prekida zastarjele zahtjeve.
-
-## Lokalno pokretanje
-
-Preporučeni su Node.js 24 i npm. Za lokalnu probu koristi čistu kopiju projekta bez produkcijskog okruženja i bez postavljenog `DATABASE_URL`.
-
-```sh
-git clone https://github.com/kova489/STOL.git
-cd STOL
-npm ci
-npm run dev
-```
-
-Otvori [localhost na portu 3000](http://127.0.0.1:3000). Terminal ostavi otvoren dok aplikacija radi. Za zaustavljanje pritisni Ctrl+C. U Windows PowerShellu možeš koristiti `npm.cmd` umjesto `npm`.
-
-## Karta projekta
-
-| Putanja | Sadržaj |
+| Sloj | Tehnologije i odgovornosti |
 | --- | --- |
-| `client/` | React komponente, prikazi gosta i osoblja te pozivi API-ju |
-| `server/` | Pokretanje poslužitelja, Express rute i pristup podacima |
-| `shared/` | Zajednička pravila za termine, vrijeme i podatke |
-| `database/` | SQL shema i migracija za Claire |
-| `qa/` | Testovi pravila, API-ja i sučelja te mjerenja latencije |
-| `.codex/agents/` | Uloge za provjeru API-ja, sučelja i neovisni pregled rezultata |
-| `.github/workflows/` | Automatizirane provjere na GitHubu |
-| `docs/` | Tehničke upute i izvještaji o provjerama |
+| [Korisničko sučelje](client/) | React i TypeScript povezuju obrazac, tlocrt i raspored. Vite priprema aplikaciju za preglednik. |
+| [Poslužitelj](server/) | Express u okruženju Node.js provjerava ovlasti, valjanost termina i kapacitet stola. Biblioteka `pg` povezuje poslužitelj s PostgreSQL-om. |
+| [Baza podataka](database/) | Tablice `stol.tables` i `stol.bookings` povezuju stolove i rezervacije. Ograničenja baze sprječavaju preklapanje aktivnih termina. PGlite omogućuje lokalni razvoj i testiranje. |
 
-## Provjera kvalitete
+[Zajednička pravila](shared/rules.ts) definiraju termine i vremenske izračune za sučelje i poslužitelj. Restoran radi od 12:00 do 23:00 po vremenu u Splitu (`Europe/Zagreb`). Rezervacija traje 90 minuta, pa je posljednji mogući početak u 21:30.
 
-Pokreni u razvojnom okruženju s izoliranim testnim podacima.
+## Obrada rezervacije
 
-```sh
-npx playwright install chromium
-npm run qa
-```
+Pri odabiru termina preglednik šalje `GET /api/availability`. Odgovor sadrži identifikatore stolova, kapacitete i dostupnost. Imena gostiju ostaju izvan javnog odgovora. Odabir stola vrijedi samo u pregledniku do trenutka potvrde.
 
-Naredba provjerava TypeScript, gradi aplikaciju, pokreće testove poslovnih pravila i API-ja te provjerava korisničke scenarije u Playwrightu. Za mjerenje vremena odgovora koristi `npm run qa:latency`.
+Zahtjev `POST /api/reservations` pokreće provjeru i upis. PostgreSQL uspoređuje vremenski raspon nove rezervacije s aktivnim rezervacijama istog stola. Sljedeći primjer prikazuje tri uzastopna zahtjeva za stol 3.
 
-Za provjeru javnog načina postavi `STAFF_CODE=1234` u lokalnom `.env` prije pokretanja. Druga vrijednost skriva hint i postaje jedini važeći kod.
+| Traženi termin | Odgovor | Obrazloženje |
+| --- | --- | --- |
+| 19:00 – 20:30 | `201 Created` | Stol je slobodan tijekom cijelog termina. |
+| 20:00 – 21:30 | `409 Conflict` | Prvih 30 minuta preklapa se s potvrđenom rezervacijom. |
+| 20:30 – 22:00 | `201 Created` | Nova rezervacija počinje točno kada prethodna završava. |
 
-U lokalnoj provjeri za reviziju `91bede9` prošlo je **28 od 28 testova**. Od toga 15 pokriva API i poslovna pravila, a 13 provjerava sučelje. [GitHub Actions](https://github.com/kova489/STOL/actions) prikazuje rezultate za pojedine revizije.
+Druga vrsta problema nastaje kada baza spremi rezervaciju, ali se mrežna veza prekine prije nego što gost primi potvrdu. Preglednik uz svaki pokušaj šalje jedinstveni ključ `Idempotency-Key`. Ponavljanje istog zahtjeva s istim ključem omogućuje povrat izvorne potvrde bez dodatnog upisa.
 
-## Objava
+## Dostupnost i latencija
 
-Render pokreće aplikaciju iz grane `main`. Objava se pokreće ručno nakon provjera. Sama promjena na GitHubu ne mijenja aktivnu verziju na Renderu. Nakon mirovanja prvo otvaranje može potrajati.
+Dok je prikaz otvoren, aplikacija pet sekundi nakon prethodnog odgovora ponovno provjerava dostupnost. Promjena na drugom uređaju zato postaje vidljiva pri sljedećem uspješnom dohvaćanju.
 
-Produkcijska baza koristi zasebno pripremljenu shemu. Prije promjena sheme provjeri sigurnosnu kopiju i postupak obnove. Lokalne postavke, tajne i sigurnosne kopije ostaju izvan repozitorija.
+Tijekom osvježavanja stolovi zadržavaju boje i statuse iz posljednjeg odgovora. Potvrda čeka provjeru dostupnosti, a neuspješan dohvat označava podatke kao zastarjele. Time se izbjegava treperenje statusa čak i kada mreža odgovara sporo.
 
-[Postavljanje Rendera](docs/RENDER.md) · [Migracija na Supabase](docs/SUPABASE_MIGRATION.md) · [Provjere kvalitete](docs/QA.md)
+Pri brzom mijenjanju odabira sučelje čeka 150 ms prije slanja upita i prekida zastarjele zahtjeve. Predmemorija od pet sekundi ubrzava povratak na nedavno pregledani termin. Te optimizacije smanjuju broj zahtjeva i vrijeme tijekom kojeg korisnik čeka prikaz stolova.
+
+## Razvoj i provjera kvalitete
+
+Razvoj je organiziran u Visual Studio Codeu uz pomoć Codexa. Glavni agent koordinira zadatke, a [tri specijalizirana QA agenta](.codex/agents/) provjeravaju API i bazu (`qa_api`), korisničke scenarije (`qa_ui`) te neovisno pregledavaju rezultate (`qa_review`). Aplikacija obrađuje rezervacije bez pozivanja jezičnog modela.
+
+[Automatizirani testovi](qa/) provjeravaju poslovna pravila, komunikaciju između slojeva i ponašanje sučelja. Node.js i Supertest pokrivaju istodobne upise, prava pristupa i ponavljanje zahtjeva. Playwright provjerava rad gosta i osoblja u pregledniku, uključujući mobilni prikaz i osvježavanje pri sporoj vezi. [GitHub Actions](.github/workflows/ci.yml) izvršava provjere uz zasebnu PostgreSQL bazu.
+
+## Opseg projekta
+
+STOL je školski projekt za jedan restoran. U javnom demonstracijskom načinu svi posjetitelji mogu pristupiti funkcijama osoblja i mijenjati zajednički raspored. Taj je način rada namijenjen isključivo izmišljenim podacima.
+
+[Postavljanje na Renderu](docs/RENDER.md) · [Migracija baze na Supabase](docs/SUPABASE_MIGRATION.md) · [Postupak testiranja](docs/QA.md)
+
+**Autor projekta** · Mateo Kovačević, 4.d
